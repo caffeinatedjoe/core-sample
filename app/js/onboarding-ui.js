@@ -398,12 +398,11 @@ export function mountOnboarding(doc, db, hooks = {}) {
       await setMeta(db, 'seeded', true);
       const files = await listFiles(db);
       const openPath = pickOpenNotePath({ source: state.source, files, fallback: WELCOME_PATH });
+      busy = false;
       await dispatch({ type: 'localReady', openPath });
     } catch (error) {
-      await dispatch({ type: 'setError', message: error.message || 'Could not save notes on this device.' });
-    } finally {
       busy = false;
-      paint();
+      await dispatch({ type: 'setError', message: error.message || 'Could not save notes on this device.' });
     }
   }
 
@@ -443,12 +442,11 @@ export function mountOnboarding(doc, db, hooks = {}) {
       await setMeta(db, 'folders', sampleFolderList());
       await setMeta(db, 'seeded', true);
       await setMeta(db, SAMPLE_META_KEY, true);
+      busy = false;
       await dispatch({ type: 'sampleLoaded', openPath: SAMPLE_TOUR_PATH });
     } catch (error) {
-      await dispatch({ type: 'setError', message: error.message || 'Could not load the sample vault.' });
-    } finally {
       busy = false;
-      paint();
+      await dispatch({ type: 'setError', message: error.message || 'Could not load the sample vault.' });
     }
   }
 
@@ -649,12 +647,11 @@ export function mountOnboarding(doc, db, hooks = {}) {
       await setMeta(db, 'seeded', true);
       const files = await listFiles(db);
       const openPath = pickOpenNotePath({ source: SOURCES.github, files });
+      busy = false;
       await dispatch({ type: 'repoConnected', openPath });
     } catch (error) {
-      await dispatch({ type: 'setError', message: error.message || 'Could not connect that repository.' });
-    } finally {
       busy = false;
-      paint();
+      await dispatch({ type: 'setError', message: error.message || 'Could not connect that repository.' });
     }
   }
 
@@ -722,12 +719,11 @@ export function mountOnboarding(doc, db, hooks = {}) {
         files: await listFiles(db),
         fallback: WELCOME_PATH,
       });
+      busy = false;
       await dispatch({ type: 'repoCreated', openPath });
     } catch (error) {
-      await dispatch({ type: 'setError', message: error.message || 'Could not create that repository.' });
-    } finally {
       busy = false;
-      paint();
+      await dispatch({ type: 'setError', message: error.message || 'Could not create that repository.' });
     }
   }
 
