@@ -174,7 +174,7 @@ Implemented as core-sample-shell-v53. The reply bar uses an 8pt grid with pill f
 
 ## v70 — First-run onboarding
 
-Implemented as core-sample-shell-v70. A brand-new device with no local notes and no GitHub token sees a full-screen setup flow: where notes are now, where they should live, optional folder/zip import, GitHub connect or new private repo, sample vault, and an install nudge. Existing profiles (seeded, notes, or a token) never see it. Settings → Sync → Set up sync restarts at the source question. Mid-flow answers persist across reload.
+Implemented as core-sample-shell-v70 (shell cache later bumped to v71 for CSS). A brand-new device with no local notes and no GitHub token sees a full-screen setup flow: where notes are now, where they should live, optional folder/zip import, GitHub connect or new private repo, sample vault, and an install nudge. Existing profiles (seeded, notes, or a token) never see it. Settings → Sync → Set up sync restarts at the source question. Mid-flow answers persist across reload.
 
 ## Scripted vault pass
 

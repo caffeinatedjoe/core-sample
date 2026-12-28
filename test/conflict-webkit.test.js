@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { encodeUtf8Base64 } from '../app/js/github-api.js';
 import { APP_BUILD } from '../app/js/version.js';
+import { waitForStart } from './helpers/webkit-app.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const appDir = join(here, '..', 'app');
@@ -162,18 +163,7 @@ test('webkit conflict screen chooses blocks, previews, undoes, and resolves offl
   try {
     await page.clock.install({ time: new Date('2026-10-21T22:30:00Z') });
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((build) => document.getElementById('build-version')?.textContent === build, APP_BUILD);
-    // start() records lastOpened asynchronously; seeding before then gets overwritten.
-    await page.waitForFunction(() => new Promise((resolve) => {
-      const request = indexedDB.open('core-sample');
-      request.onerror = () => resolve(false);
-      request.onsuccess = () => {
-        const db = request.result;
-        const get = db.transaction('meta').objectStore('meta').get('recent');
-        get.onsuccess = () => { db.close(); resolve(Boolean(get.result)); };
-        get.onerror = () => { db.close(); resolve(false); };
-      };
-    }));
+    await waitForStart(page);
     await page.evaluate(async ({ note }) => {
       const db = await new Promise((resolve, reject) => {
         const request = indexedDB.open('core-sample');

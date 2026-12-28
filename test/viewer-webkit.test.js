@@ -5,6 +5,7 @@ import { deflateSync } from 'node:zlib';
 import { dirname, extname, join, normalize } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { waitForStart } from './helpers/webkit-app.js';
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '../app');
 
@@ -131,11 +132,9 @@ test('webkit photo viewer pinches, pans, dismisses, and does not zoom the page',
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => navigator.serviceWorker?.controller);
     await page.waitForTimeout(800);
-    await page.waitForFunction(() => {
-      const status = document.getElementById('save-status')?.textContent || '';
-      const source = document.getElementById('source');
-      return status.includes('Saved') && source && !source.hidden;
-    });
+    // First-run onboarding holds the editor read-only on an empty profile.
+    // Seed a returning-user vault through the shared helper before editing.
+    await waitForStart(page);
     await page.locator('#source .cm-content').fill(`![red](${red})\n\n![blue](${blue})`);
     await page.waitForFunction(() => document.getElementById('save-status')?.textContent === 'Saved on this device');
     await page.evaluate(() => document.querySelector('#source .cm-content').blur());

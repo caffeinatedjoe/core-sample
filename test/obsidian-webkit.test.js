@@ -93,17 +93,8 @@ async function routeGithub(context, git, gate = {}) {
 }
 
 async function waitForStart(page) {
-  await page.waitForFunction((build) => document.getElementById('build-version')?.textContent === build, APP_BUILD);
-  await page.waitForFunction(() => new Promise((resolve) => {
-    const request = indexedDB.open('core-sample');
-    request.onerror = () => resolve(false);
-    request.onsuccess = () => {
-      const db = request.result;
-      const get = db.transaction('meta').objectStore('meta').get('recent');
-      get.onsuccess = () => { db.close(); resolve(Boolean(get.result)); };
-      get.onerror = () => { db.close(); resolve(false); };
-    };
-  }));
+  const { waitForStart: sharedWait } = await import('./helpers/webkit-app.js');
+  await sharedWait(page);
 }
 
 async function seed(page, rows, lastOpened) {

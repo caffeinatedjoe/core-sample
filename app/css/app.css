@@ -3271,8 +3271,8 @@ html.viewer-scroll-lock body {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px 20px 8px;
-  -webkit-overflow-scrolling: touch;
 }
 
 .onboard-foot {

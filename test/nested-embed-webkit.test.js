@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { APP_BUILD } from '../app/js/version.js';
+import { waitForStart } from './helpers/webkit-app.js';
 
 const exec = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -311,10 +312,7 @@ test('webkit keeps a tab-indented task image after the viewer opens, closes, and
   page.on('pageerror', (error) => errors.push(String(error)));
   try {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((build) => {
-      const status = document.getElementById('save-status')?.textContent || '';
-      return status.includes('Saved') && document.getElementById('build-version')?.textContent === build;
-    }, APP_BUILD);
+    await waitForStart(page);
     await showNote(page);
     await page.waitForFunction(() => {
       const img = document.querySelector('#source img.embed-image');
@@ -449,10 +447,7 @@ test('webkit fetches a bare filename from the attachment folder when the file li
   page.on('pageerror', (error) => errors.push(String(error)));
   try {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((build) => {
-      const status = document.getElementById('save-status')?.textContent || '';
-      return status.includes('Saved') && document.getElementById('build-version')?.textContent === build;
-    }, APP_BUILD);
+    await waitForStart(page);
     await writeNote(page, NOTE);
     await page.waitForFunction(() => document.getElementById('save-status')?.textContent === 'Saved on this device');
     await page.evaluate(async () => {
