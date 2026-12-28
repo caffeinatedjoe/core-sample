@@ -1,4 +1,4 @@
-import { commitFiles, deleteMeta, deleteOps, getMeta, listOps, putFile, putOp, saveLocalFile, setMeta, updateMeta } from './db.js';
+import { commitFiles, deleteMeta, deleteOps, getMeta, listFiles, listOps, putFile, putOp, saveLocalFile, setMeta, updateMeta } from './db.js';
 import { mountFormatBarEditSheet } from './format-bar-edit-sheet.js';
 import { applySavedFormatBarLayout, mountFormatBarLongPress } from './format-bar-reorder.js';
 import { createDebouncedSaver } from './save.js';
@@ -12,6 +12,9 @@ import {
 } from './notes.js';
 import { listBrowser, moveTargets, rememberRecent, vaultSummary } from './browser.js';
 import { buildBackup, mergeBackup, parseBackup } from './backup.js';
+import { loadOnboardingState, shouldShowOnboarding } from './onboarding.js';
+import { mountOnboarding } from './onboarding-ui.js';
+import { SAMPLE_META_KEY } from './onboarding-sample.js';
 import {
   ancestorFolders,
   folderDestination,
@@ -1700,10 +1703,39 @@ export function mountApp(doc, db, { createEditor = createLiveEditor } = {}) {
   });
 
   function overlayOpen() {
-    return ['settings-sheet', 'conflict-sheet', 'comment-sheet', 'image-viewer', 'file-preview'].some((id) => {
+    return ['onboarding-sheet', 'settings-sheet', 'conflict-sheet', 'comment-sheet', 'image-viewer', 'file-preview'].some((id) => {
       const node = doc.getElementById(id);
       return node && !node.hidden;
     });
+  }
+
+  function paintSampleBanner(show) {
+    const banner = doc.getElementById('onboarding-banner');
+    if (!banner) return;
+    banner.hidden = !show;
+  }
+
+  async function reloadVaultFromDb({ openPath } = {}) {
+    const session = await loadSession(db, { seedWelcome: false });
+    files = session.files;
+    folders = session.folders;
+    recent = session.recent;
+    if (session.expanded) expanded = new Set(session.expanded);
+    taskIndex.rebuild(notesForIndex());
+    const targetPath = openPath || session.current?.path;
+    const note = targetPath
+      ? files.find((file) => file.path === targetPath && file.kind === 'markdown' && !file.trashedAt)
+      : session.current;
+    if (note) {
+      showNote(note);
+      await updateMeta(db, ['lastOpened', 'recent'], ({ recent: storedRecent }) => {
+        recent = rememberRecent(Array.isArray(storedRecent) ? storedRecent : recent, note.path);
+        return { lastOpened: note.path, recent };
+      });
+    }
+    await paintVault();
+    await github.refresh();
+    await sync?.start?.();
   }
 
   function closeSheet() {
@@ -2246,6 +2278,47 @@ export function mountApp(doc, db, { createEditor = createLiveEditor } = {}) {
     opened: () => drawer.close(),
   });
 
+  const onboarding = mountOnboarding(doc, db, {
+    applyDownload,
+    onFinished: async ({ openPath, sampleBanner }) => {
+      await reloadVaultFromDb({ openPath });
+      paintSampleBanner(Boolean(sampleBanner));
+      booting = false;
+      holdEditor(holding);
+    },
+    onVaultChanged: async () => {
+      await reloadVaultFromDb();
+    },
+    recordPersist: async (granted) => {
+      await setMeta(db, 'storagePersistent', granted === true);
+    },
+    readAttachmentBytes: async (path) => {
+      try {
+        const settings = await loadGithubSettings(db);
+        const hit = await loadAttachmentBytes(db, {
+          repo: settings.repo || '',
+          path,
+          fetchImpl: globalThis.fetch ? globalThis.fetch.bind(globalThis) : undefined,
+        });
+        return hit?.data || null;
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  doc.getElementById('onboarding-setup-sync')?.addEventListener('click', () => {
+    doc.getElementById('settings-sheet').hidden = true;
+    onboarding.openFromSettings();
+  });
+  doc.getElementById('onboarding-banner-setup')?.addEventListener('click', () => {
+    paintSampleBanner(false);
+    onboarding.openBannerSetup();
+  });
+  doc.getElementById('onboarding-banner-dismiss')?.addEventListener('click', () => {
+    paintSampleBanner(false);
+  });
+
   function hideFlush() {
     flushNow();
     sync?.flushNow();
@@ -2264,7 +2337,18 @@ export function mountApp(doc, db, { createEditor = createLiveEditor } = {}) {
   return {
     flush: flushNow,
     async start() {
-      let session = await loadSession(db);
+      const settings = await loadGithubSettings(db);
+      const existingFiles = await listFiles(db);
+      const seeded = await getMeta(db, 'seeded');
+      const onboardingState = await loadOnboardingState(db, { getMeta });
+      const showOnboarding = shouldShowOnboarding({
+        files: existingFiles,
+        settings,
+        seeded,
+        onboarding: onboardingState,
+      });
+
+      let session = await loadSession(db, { seedWelcome: !showOnboarding });
       files = session.files;
       folders = session.folders;
       recent = session.recent;
@@ -2286,7 +2370,7 @@ export function mountApp(doc, db, { createEditor = createLiveEditor } = {}) {
       // Settings reads yield. Reload the session so a vault replaced while we
       // waited (another tab, or a reload that seeded IndexedDB) is what we
       // open, instead of writing the stale lastOpened back over it.
-      session = await loadSession(db);
+      session = await loadSession(db, { seedWelcome: !showOnboarding });
       files = session.files;
       folders = session.folders;
       recent = session.recent;
@@ -2301,13 +2385,20 @@ export function mountApp(doc, db, { createEditor = createLiveEditor } = {}) {
           return { lastOpened: session.current.path, recent };
         });
       }
-      booting = false;
-      holdEditor(holding);
       await paintVault();
       await github.refresh();
       github.resume();
       setStatus('saved');
       await sync.start();
+
+      const started = await onboarding.maybeStart();
+      if (started) {
+        holdEditor(true);
+        return;
+      }
+      paintSampleBanner(Boolean(await getMeta(db, SAMPLE_META_KEY)) && Boolean(onboardingState?.sampleBanner));
+      booting = false;
+      holdEditor(holding);
     },
   };
 }

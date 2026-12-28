@@ -180,6 +180,7 @@
             <p id="settings-sync-status" class="settings-value" role="status">Not connected to GitHub</p>
             <p id="settings-sync-detail" class="github-note" hidden></p>
             <div class="github-actions">
+              <button type="button" id="onboarding-setup-sync">Set up sync</button>
               <button type="button" id="sync-retry" hidden>Retry</button>
               <button type="button" id="sync-conflicts" hidden>Conflicts</button>
             </div>
@@ -335,6 +336,14 @@
       <p>Select text in the note, then tap Attach here</p>
       <button type="button" id="comment-reanchor-attach">Attach here</button>
       <button type="button" id="comment-reanchor-cancel">Cancel</button>
+    </div>
+    <div id="onboarding-sheet" class="sheet onboarding-sheet" hidden aria-hidden="true">
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-heading"></div>
+    </div>
+    <div id="onboarding-banner" class="onboard-banner" hidden>
+      <p>You are browsing a sample vault.</p>
+      <button type="button" id="onboarding-banner-setup">Set up for real</button>
+      <button type="button" id="onboarding-banner-dismiss" class="onboard-banner-dismiss" aria-label="Dismiss">Close</button>
     </div>
     <div id="conflict-sheet" class="sheet conflict-sheet" hidden>
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="conflict-heading">
