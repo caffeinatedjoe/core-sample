@@ -45,6 +45,7 @@ export async function createFakeGithub({
   relay = FAKE_RELAY,
   device,
   signedIn = true,
+  extraRepos = [],
 } = {}) {
   const vault = files || await loadFixtureVault();
   const fakeDevice = device || createFakeDevice();
@@ -54,6 +55,19 @@ export async function createFakeGithub({
   }
   // Auth is enforced here so a device-flow token can replace the preset.
   const git = createFakeGit({ token: '', repo, branch, files: vault });
+  const repos = new Map([[repo, { git, branch, private: true, description: '', updatedAt: '2026-10-21T12:00:00.000Z' }]]);
+  for (const extra of extraRepos) {
+    const name = extra.fullName || extra.repo;
+    if (!name || repos.has(name)) continue;
+    const extraBranch = extra.branch || 'main';
+    repos.set(name, {
+      git: createFakeGit({ token: '', repo: name, branch: extraBranch, files: extra.files || { 'README.md': `# ${name}\n` } }),
+      branch: extraBranch,
+      private: extra.private !== false,
+      description: extra.description || '',
+      updatedAt: extra.updatedAt || '2026-10-20T12:00:00.000Z',
+    });
+  }
   const outbound = [];
 
   function secrets() {
@@ -64,6 +78,14 @@ export async function createFakeGithub({
     return fakeDevice.state.valid.has(value);
   }
 
+  function gitForUrl(urlText) {
+    const parsed = new URL(urlText, 'https://api.github.com');
+    const match = decodeURIComponent(parsed.pathname).match(/^\/repos\/([^/]+\/[^/]+)(?:\/|$)/);
+    if (!match) return { entry: repos.get(repo), name: repo };
+    const name = match[1];
+    return { entry: repos.get(name) || null, name };
+  }
+
   async function handle({ method = 'GET', url, headers = {}, body = null } = {}) {
     const text = String(url);
     for (const secret of secrets()) {
@@ -72,6 +94,7 @@ export async function createFakeGithub({
     outbound.push({ method, url: text });
     const parsed = new URL(text, 'https://api.github.com');
     const path = decodeURIComponent(parsed.pathname);
+    const json = body ? (typeof body === 'string' ? JSON.parse(body) : body) : null;
 
     if (method === 'OPTIONS') {
       const requested = headers['access-control-request-headers'] || headers['Access-Control-Request-Headers'];
@@ -100,7 +123,60 @@ export async function createFakeGithub({
     const sent = bearer(headers);
     if (!tokenOk(sent)) return withCors(jsonReply(401, { message: 'Bad credentials' }));
 
-    const result = await git.handle({ method, url: text, headers, body });
+    if (path === '/user/repos' && method === 'GET') {
+      const list = [...repos.entries()].map(([fullName, entry]) => {
+        const [owner, name] = fullName.split('/');
+        return {
+          name,
+          full_name: fullName,
+          private: entry.private === true,
+          description: entry.description || '',
+          default_branch: entry.branch,
+          updated_at: entry.updatedAt,
+          owner: { login: owner },
+        };
+      });
+      list.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      return withCors(jsonReply(200, list));
+    }
+
+    if (path === '/user/repos' && method === 'POST') {
+      const name = String(json?.name || '').trim();
+      const owner = FAKE_LOGIN;
+      const fullName = `${owner}/${name}`;
+      if (!/^[A-Za-z0-9_.-]+$/.test(name)) {
+        return withCors(jsonReply(422, { message: 'Invalid repository name' }));
+      }
+      if (repos.has(fullName)) {
+        return withCors(jsonReply(422, { message: 'Repository creation failed.', errors: [{ message: 'name already exists' }] }));
+      }
+      const newBranch = 'main';
+      const initial = json?.auto_init === false ? {} : { 'README.md': `# ${name}\n` };
+      const created = createFakeGit({ token: '', repo: fullName, branch: newBranch, files: initial });
+      repos.set(fullName, {
+        git: created,
+        branch: newBranch,
+        private: json?.private !== false,
+        description: json?.description || '',
+        updatedAt: '2026-12-28T12:00:00.000Z',
+      });
+      return withCors(jsonReply(201, {
+        name,
+        full_name: fullName,
+        private: json?.private !== false,
+        description: json?.description || '',
+        default_branch: newBranch,
+        owner: { login: owner },
+      }));
+    }
+
+    if (path === '/user' && method === 'GET') {
+      return withCors(jsonReply(200, { login: FAKE_LOGIN }));
+    }
+
+    const target = gitForUrl(text);
+    if (!target.entry) return withCors(jsonReply(404, { message: 'Not Found' }));
+    const result = await target.entry.git.handle({ method, url: text, headers, body });
     return withCors(result);
   }
 
@@ -169,6 +245,7 @@ export async function createFakeGithub({
 
   return {
     git,
+    repos,
     device: fakeDevice,
     repo,
     branch,
