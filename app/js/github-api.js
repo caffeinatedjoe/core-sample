@@ -657,3 +657,257 @@ export async function collectDownload(fetchImpl, { repo, branch, root, token }, 
   loaded.attachments = attachments;
   return loaded;
 }
+
+export function cleanRepoName(value) {
+  const name = String(value ?? '').trim();
+  if (!name) throw new Error('Choose a repository name.');
+  if (!/^[A-Za-z0-9_.-]+$/.test(name)) {
+    throw new Error('Use letters, numbers, dots, hyphens, or underscores.');
+  }
+  if (name === '.' || name === '..') throw new Error('Use a different repository name.');
+  return name;
+}
+
+export function userReposUrl({ perPage = 100, page = 1, sort = 'updated' } = {}) {
+  const params = new URLSearchParams({
+    per_page: String(Math.min(100, Math.max(1, Number(perPage) || 100))),
+    page: String(Math.max(1, Number(page) || 1)),
+    sort: sort || 'updated',
+    affiliation: 'owner,collaborator',
+  });
+  return `https://api.github.com/user/repos?${params}`;
+}
+
+export function createRepoUrl() {
+  return 'https://api.github.com/user/repos';
+}
+
+// Prefer a single folder that contains `.obsidian`, else the repo root.
+export function inferNotesRootFromTree(treeResponse) {
+  const tree = treeResponse && Array.isArray(treeResponse.tree) ? treeResponse.tree : [];
+  const roots = new Set();
+  for (const item of tree) {
+    if (!item || typeof item.path !== 'string') continue;
+    const parts = item.path.split('/');
+    const idx = parts.indexOf('.obsidian');
+    if (idx === 0) return '';
+    if (idx > 0) roots.add(parts.slice(0, idx).join('/'));
+  }
+  if (roots.size === 1) return [...roots][0];
+  return '';
+}
+
+export function filterRepositories(repos, query) {
+  const list = Array.isArray(repos) ? repos : [];
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return list.slice();
+  return list.filter((repo) => {
+    const full = String(repo.fullName || repo.full_name || '').toLowerCase();
+    const desc = String(repo.description || '').toLowerCase();
+    return full.includes(needle) || desc.includes(needle);
+  });
+}
+
+export function isEmptyVaultTree(treeResponse, root = '') {
+  const markdown = selectMarkdown(treeResponse, root).filter((note) => {
+    const base = String(note.localPath || '').toLowerCase();
+    return base !== 'readme.md';
+  });
+  const attachments = selectAttachments(treeResponse, root);
+  return markdown.length === 0 && attachments.length === 0;
+}
+
+export async function listRepositories(fetchImpl, { token, perPage = 100, maxPages = 5 } = {}) {
+  const repos = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const result = await githubRequest(fetchImpl, userReposUrl({ perPage, page }), {
+      token,
+      secrets: [token],
+    });
+    if (!result.ok) {
+      const error = new Error(result.message || githubStatusReason(result.status));
+      error.status = result.status || 0;
+      throw error;
+    }
+    const batch = Array.isArray(result.body) ? result.body : [];
+    for (const item of batch) {
+      if (!item || typeof item.full_name !== 'string') continue;
+      repos.push({
+        fullName: item.full_name,
+        name: typeof item.name === 'string' ? item.name : item.full_name.split('/').pop(),
+        private: item.private === true,
+        description: typeof item.description === 'string' ? item.description : '',
+        defaultBranch: typeof item.default_branch === 'string' ? item.default_branch : 'main',
+        updatedAt: typeof item.updated_at === 'string' ? item.updated_at : '',
+      });
+    }
+    if (batch.length < perPage) break;
+  }
+  return repos;
+}
+
+export async function createRepository(fetchImpl, {
+  token,
+  name,
+  privateRepo = true,
+  autoInit = true,
+  description = 'Notes vault for Core Sample',
+} = {}) {
+  const repoName = cleanRepoName(name);
+  const result = await githubRequest(fetchImpl, createRepoUrl(), {
+    token,
+    method: 'POST',
+    secrets: [token],
+    body: {
+      name: repoName,
+      private: privateRepo !== false,
+      auto_init: autoInit !== false,
+      description: description || undefined,
+    },
+  });
+  if (result.status === 422) {
+    const error = new Error('That repository name is already taken.');
+    error.status = 422;
+    error.code = 'name-taken';
+    throw error;
+  }
+  if (!result.ok || !result.body || typeof result.body.full_name !== 'string') {
+    const error = new Error(result.message || githubStatusReason(result.status));
+    error.status = result.status || 0;
+    throw error;
+  }
+  return {
+    fullName: result.body.full_name,
+    name: result.body.name || repoName,
+    private: result.body.private === true,
+    defaultBranch: typeof result.body.default_branch === 'string' ? result.body.default_branch : 'main',
+  };
+}
+
+function gitApiUrl(repo, suffix) {
+  return `https://api.github.com/repos/${cleanRepo(repo)}${suffix}`;
+}
+
+// Push local vault files into a repo (new or empty notes root). Idempotent when
+// the same paths already match. Never deletes remote paths.
+export async function pushVaultFiles(fetchImpl, {
+  token,
+  repo,
+  branch,
+  root = '',
+  files = [],
+  message = 'Add notes from Core Sample',
+} = {}) {
+  const refPath = `/git/ref/heads/${cleanBranch(branch)}`;
+  const ref = await githubRequest(fetchImpl, gitApiUrl(repo, refPath), { token, secrets: [token] });
+  if (!ref.ok || !ref.body?.object?.sha) {
+    const error = new Error(ref.message || 'GitHub did not name a branch head.');
+    error.status = ref.status || 0;
+    throw error;
+  }
+  const headSha = ref.body.object.sha;
+  const commit = await githubRequest(fetchImpl, gitApiUrl(repo, `/git/commits/${headSha}`), {
+    token,
+    secrets: [token],
+  });
+  if (!commit.ok || !commit.body?.tree?.sha) {
+    const error = new Error(commit.message || 'GitHub did not return that commit.');
+    error.status = commit.status || 0;
+    throw error;
+  }
+  const baseTreeSha = commit.body.tree.sha;
+  const treeList = await githubRequest(fetchImpl, treeUrl(repo, branch), { token, secrets: [token] });
+  if (!treeList.ok) {
+    const error = new Error(treeList.message || 'GitHub did not list that branch.');
+    error.status = treeList.status || 0;
+    throw error;
+  }
+  const existing = new Map();
+  for (const item of treeList.body?.tree || []) {
+    if (item && item.type === 'blob' && typeof item.path === 'string' && typeof item.sha === 'string') {
+      existing.set(item.path, item.sha);
+    }
+  }
+  const entries = [];
+  const written = [];
+  for (const file of files || []) {
+    if (!file || typeof file.path !== 'string' || !file.path) continue;
+    if (file.trashedAt || isIgnoredPath(file.path)) continue;
+    const remotePath = repoPath(root, file.path);
+    if (file.kind === 'binary') {
+      const data = file.data;
+      if (!data) continue;
+      const blob = await githubRequest(fetchImpl, gitApiUrl(repo, '/git/blobs'), {
+        token,
+        method: 'POST',
+        secrets: [token],
+        body: { content: encodeBytesBase64(data), encoding: 'base64' },
+      });
+      if (!blob.ok || typeof blob.body?.sha !== 'string') {
+        const error = new Error(blob.message || 'Could not upload an attachment.');
+        error.status = blob.status || 0;
+        throw error;
+      }
+      if (existing.get(remotePath) === blob.body.sha) continue;
+      entries.push({ path: remotePath, mode: '100644', type: 'blob', sha: blob.body.sha });
+      written.push({ path: file.path, sha: blob.body.sha, kind: 'binary' });
+      continue;
+    }
+    const content = String(file.content ?? '');
+    const blob = await githubRequest(fetchImpl, gitApiUrl(repo, '/git/blobs'), {
+      token,
+      method: 'POST',
+      secrets: [token],
+      body: { content, encoding: 'utf-8' },
+    });
+    if (!blob.ok || typeof blob.body?.sha !== 'string') {
+      const error = new Error(blob.message || 'Could not upload a note.');
+      error.status = blob.status || 0;
+      throw error;
+    }
+    if (existing.get(remotePath) === blob.body.sha) continue;
+    entries.push({ path: remotePath, mode: '100644', type: 'blob', sha: blob.body.sha });
+    written.push({ path: file.path, sha: blob.body.sha, kind: file.kind || 'markdown' });
+  }
+  if (!entries.length) {
+    return { headSha, written: [], unchanged: true };
+  }
+  const treeWrite = await githubRequest(fetchImpl, gitApiUrl(repo, '/git/trees'), {
+    token,
+    method: 'POST',
+    secrets: [token],
+    body: { base_tree: baseTreeSha, tree: entries },
+  });
+  if (!treeWrite.ok || typeof treeWrite.body?.sha !== 'string') {
+    const error = new Error(treeWrite.message || 'Could not build the commit tree.');
+    error.status = treeWrite.status || 0;
+    throw error;
+  }
+  const commitWrite = await githubRequest(fetchImpl, gitApiUrl(repo, '/git/commits'), {
+    token,
+    method: 'POST',
+    secrets: [token],
+    body: {
+      message,
+      tree: treeWrite.body.sha,
+      parents: [headSha],
+    },
+  });
+  if (!commitWrite.ok || typeof commitWrite.body?.sha !== 'string') {
+    const error = new Error(commitWrite.message || 'Could not create the commit.');
+    error.status = commitWrite.status || 0;
+    throw error;
+  }
+  const update = await githubRequest(fetchImpl, gitApiUrl(repo, `/git/refs/heads/${cleanBranch(branch)}`), {
+    token,
+    method: 'PATCH',
+    secrets: [token],
+    body: { sha: commitWrite.body.sha, force: false },
+  });
+  if (!update.ok) {
+    const error = new Error(update.message || 'Could not update the branch.');
+    error.status = update.status || 0;
+    throw error;
+  }
+  return { headSha: commitWrite.body.sha, written, unchanged: false };
+}

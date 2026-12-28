@@ -79,8 +79,41 @@ export async function withPhone(t, run, { colorScheme = 'light', serviceWorkers 
   }
 }
 
-export async function waitForStart(page) {
+// First boot either opens the editor (returning user / Welcome seeded) or
+// the first-run onboarding sheet (empty profile). Wait for either so tests
+// can seed IndexedDB the way a real existing vault would look.
+export async function waitForBootSettled(page) {
   await page.waitForFunction((build) => document.getElementById('build-version')?.textContent === build, BUILD);
+  await page.waitForFunction(() => {
+    const editable = document.querySelector('#source .cm-content')?.getAttribute('contenteditable') === 'true';
+    const sheet = document.getElementById('onboarding-sheet');
+    const onboard = Boolean(sheet && !sheet.hidden);
+    return editable || onboard;
+  });
+}
+
+export async function waitForEditor(page) {
+  await page.waitForFunction(() => document.querySelector('#source .cm-content')?.getAttribute('contenteditable') === 'true');
+}
+
+// Put an empty first-run profile into the already-set-up state a returning
+// user has: a Welcome note and seeded=true in the same IndexedDB the app reads.
+// Fresh-profile onboarding tests should call waitForBootSettled instead.
+export async function ensureExistingProfile(page) {
+  const onboard = await page.evaluate(() => {
+    const sheet = document.getElementById('onboarding-sheet');
+    return Boolean(sheet && !sheet.hidden);
+  });
+  if (!onboard) return false;
+  await seed(page, [note('Welcome.md', '# Welcome\n')], 'Welcome.md');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction((build) => document.getElementById('build-version')?.textContent === build, BUILD);
+  return true;
+}
+
+export async function waitForStart(page) {
+  await waitForBootSettled(page);
+  await ensureExistingProfile(page);
   await page.waitForFunction(() => new Promise((resolve) => {
     const request = indexedDB.open('core-sample');
     request.onerror = () => resolve(false);
@@ -93,7 +126,7 @@ export async function waitForStart(page) {
   }));
   // Boot is still writing lastOpened until the editor becomes editable.
   // Seeding before that lets the first start() clobber the seeded note.
-  await page.waitForFunction(() => document.querySelector('#source .cm-content')?.getAttribute('contenteditable') === 'true');
+  await waitForEditor(page);
 }
 
 export function note(path, content, extra = {}) {
@@ -155,11 +188,13 @@ export async function readNote(page, path) {
 
 export async function openApp(page, url, rows, lastOpened, meta) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await waitForStart(page);
+  // First start() must finish (editor or onboarding) before we write IndexedDB,
+  // or its lastOpened/recent write can clobber the seeded vault.
+  await waitForBootSettled(page);
   await seed(page, rows, lastOpened, meta);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction((build) => document.getElementById('build-version')?.textContent === build, BUILD);
-  await page.waitForFunction(() => document.querySelector('#source .cm-content')?.getAttribute('contenteditable') === 'true');
+  await waitForEditor(page);
 }
 
 export async function shot(page, name) {

@@ -152,15 +152,24 @@ function stringList(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
 }
 
-export async function loadSession(db) {
+export async function seedWelcomeNote(db, now = Date.now()) {
+  const welcome = { ...makeFile(WELCOME_PATH, WELCOME_MD, now), origin: 'app', localOnly: true };
+  await putFile(db, welcome);
+  await setMeta(db, 'lastOpened', WELCOME_PATH);
+  await setMeta(db, 'seeded', true);
+  return welcome;
+}
+
+// seedWelcome defaults to true so unit tests and existing profiles keep the
+// Welcome note. First-run onboarding passes false and creates notes itself.
+export async function loadSession(db, { seedWelcome = true } = {}) {
   let files = await listFiles(db);
   const seeded = await getMeta(db, 'seeded');
   if (files.length === 0 && seeded !== true) {
-    const welcome = { ...makeFile(WELCOME_PATH, WELCOME_MD), origin: 'app', localOnly: true };
-    await putFile(db, welcome);
-    await setMeta(db, 'lastOpened', WELCOME_PATH);
-    await setMeta(db, 'seeded', true);
-    files = [welcome];
+    if (seedWelcome) {
+      const welcome = await seedWelcomeNote(db);
+      files = [welcome];
+    }
   } else if (seeded !== true) {
     await setMeta(db, 'seeded', true);
   }

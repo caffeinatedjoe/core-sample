@@ -70,6 +70,11 @@ The product is one offline client. The page calls `api.github.com` directly for 
 | `github-sync.js` | Debounced batch sync, poll, retry, deletes, renames | 4–5 |
 | `conflicts.js` | Three-way merge and resolve plans | 5 |
 | `conflict-ui.js` | Conflict list and the phone resolve screen | 5 |
+| `onboarding.js` | First-run trigger and step state machine | v70 |
+| `onboarding-ui.js` | Onboarding sheets, GitHub/import/install side effects | v70 |
+| `onboarding-import.js` | Folder and zip vault import, ignored paths | v70 |
+| `onboarding-sample.js` | Sample vault for Just looking | v70 |
+| `onboarding-install.js` | Standalone detection, install copy, persist nudge | v70 |
 | `main.js` | Boot, keyboard viewport, service worker, persistent storage | 1 |
 
 ## Storage
