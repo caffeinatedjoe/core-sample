@@ -32,14 +32,17 @@ test('iPhone Safari gets a persistence nudge and share guide', () => {
   assert.equal(installCopy(platform).title, 'Add to Home Screen');
 });
 
-test('iPhone Safari Version 26 uses the Share or More wording', () => {
+test('iPhone Safari Version 26 demos Compact More then Share, without a real pointer', () => {
   const platform = detectInstallPlatform(
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
     { standalone: false },
   );
   assert.equal(platform.guide.id, 'iphone-safari-more');
-  assert.equal(platform.guide.captions[0], 'Tap Share or …');
-  assert.equal(platform.guide.pointer.align, 'end');
+  assert.equal(platform.guide.captions[0], 'Tap …, then Share');
+  assert.equal(platform.guide.captions[1], 'Find Add to Home Screen');
+  assert.equal(platform.guide.pointer, null);
+  assert.equal(platform.guide.confidence, 'medium');
+  assert.match(platform.guide.hint, /Already see Share/);
 });
 
 test('iPad Safari points at the top-right Share control', () => {

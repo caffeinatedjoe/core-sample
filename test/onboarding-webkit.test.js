@@ -137,9 +137,57 @@ test('webkit install step shows the static guide under reduced motion', { timeou
     const fit = await measureInstallFit(page);
     assert.equal(fit.static, true);
     assert.equal(fit.hasGuide, true);
-    const active = await page.locator('.a2hs-step.is-active').count();
-    assert.ok(active >= 1);
+    const state = await page.evaluate(() => {
+      const steps = [...document.querySelectorAll('.a2hs-step')];
+      const ath = document.querySelector('.a2hs-ath-row');
+      const confirm = document.querySelector('.a2hs-sheet-confirm');
+      const list = document.querySelector('.a2hs-sheet-list');
+      return {
+        active: steps.filter((s) => s.classList.contains('is-active')).length,
+        total: steps.length,
+        sheetUp: document.querySelector('.a2hs-sheet')?.style.transform.includes('0%') ?? false,
+        athHighlighted: Boolean(ath && getComputedStyle(ath).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+        listVisible: list ? getComputedStyle(list).opacity !== '0' : false,
+        confirmHidden: confirm ? getComputedStyle(confirm).opacity === '0' : true,
+      };
+    });
+    assert.equal(state.active, state.total);
+    assert.ok(state.total >= 3);
+    assert.equal(state.sheetUp, true);
+    assert.equal(state.listVisible, true);
+    assert.equal(state.confirmHidden, true);
     assert.deepEqual(errors, []);
     void context;
+  });
+});
+
+test('webkit install guide finger lands on each measured tap target', { timeout: 90000 }, async (t) => {
+  await withPhone(t, async ({ page, url, errors }) => {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await waitForBootSettled(page);
+    await reachInstallStep(page);
+    await page.waitForFunction(() => Boolean(window.__a2hsGuide?.plan));
+
+    const misses = await page.evaluate(() => {
+      const guide = window.__a2hsGuide;
+      const taps = guide.tapCenters();
+      const bad = [];
+      for (const tap of taps) {
+        const finger = guide.fingerCenterAt(tap.at);
+        if (!finger) {
+          bad.push({ target: tap.target, reason: 'no-finger' });
+          continue;
+        }
+        const dx = Math.abs(finger.x - tap.x);
+        const dy = Math.abs(finger.y - tap.y);
+        if (dx > 2 || dy > 2) {
+          bad.push({ target: tap.target, dx, dy, finger, expected: { x: tap.x, y: tap.y } });
+        }
+      }
+      return { bad, count: taps.length };
+    });
+    assert.ok(misses.count >= 3, `expected taps, got ${misses.count}`);
+    assert.deepEqual(misses.bad, []);
+    assert.deepEqual(errors, []);
   });
 });

@@ -180,6 +180,10 @@ Implemented as core-sample-shell-v70 (shell cache later bumped to v71 for CSS). 
 
 Replaces the static install SVG with a looping, single-timeline demo of Share → Add to Home Screen → Add → Home Screen icon. Platform detection covers iPhone/iPad Safari (including Version/26+ Share-or-More wording), Chrome on iPhone, Android install prompt and menu browsers, FxiOS/EdgiOS, and in-app browsers. Reduced motion shows a static composition. Captions are a real ordered list; the illustration is aria-hidden.
 
+## v73 — A2HS guide visual polish
+
+Cropped large-iPhone frame, measured touch targets, in-place sheet→confirm cross-slide, Home Screen dock, fixed real-screen pointer only when confidence is high. iOS 26+ demos Compact More → Share (pointer omitted; layout is ambiguous) with View More / Find Add to Home Screen wording.
+
 ## v72 — Built-in GitHub client id and relay
 
 Onboarding sign-in is one "Sign in with GitHub" button. The public device-flow client id and relay ship in `github-defaults.js`. Settings → Advanced keeps optional overrides; empty means the default. Existing saved values and signed-in sessions stay as they are.

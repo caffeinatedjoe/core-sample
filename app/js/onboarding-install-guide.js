@@ -2,10 +2,11 @@
 // Decorative only (aria-hidden). Captions are a real ordered list outside.
 
 const ICON_SRC = 'icons/icon-v41-180.png';
-const LOOP_MS = 7800;
+const LOOP_MS = 8200;
 const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
-const EASE_SPRING = 'cubic-bezier(0.22, 1.2, 0.36, 1)';
+const EASE_SPRING = 'cubic-bezier(0.22, 1.15, 0.36, 1)';
 const EASE_SOFT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const PRESS_SCALE = 0.85;
 
 function prefersReducedMotion(view = globalThis) {
   try {
@@ -25,38 +26,48 @@ function escapeHtml(value) {
 
 function shareGlyph() {
   return `<svg class="a2hs-glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-      d="M12 14V4M8.5 7.5 12 4l3.5 3.5M7 11v7.5A1.5 1.5 0 0 0 8.5 20h7a1.5 1.5 0 0 0 1.5-1.5V11"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
+      d="M12 15V4.5M8.2 8 12 4.2 15.8 8M6.5 11.5v6A2 2 0 0 0 8.5 19.5h7a2 2 0 0 0 2-2v-6"/>
   </svg>`;
 }
 
 function moreGlyph() {
   return `<svg class="a2hs-glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="6" cy="12" r="1.5" fill="currentColor"/>
-    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-    <circle cx="18" cy="12" r="1.5" fill="currentColor"/>
+    <circle cx="5.5" cy="12" r="1.6" fill="currentColor"/>
+    <circle cx="12" cy="12" r="1.6" fill="currentColor"/>
+    <circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>
   </svg>`;
 }
 
 function plusHomeGlyph() {
   return `<svg class="a2hs-row-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    <path d="M12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+    <path d="M12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
   </svg>`;
 }
 
 function menuGlyph() {
   return `<svg class="a2hs-glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 8h12M6 12h12M6 16h12"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M5 8h14M5 12h14M5 16h14"/>
   </svg>`;
 }
 
+function isTopCrop(variant) {
+  return variant === 'iphone-chrome' || variant === 'ipad-safari';
+}
+
+function isBottomToolbar(variant) {
+  return variant === 'iphone-safari-share' || variant === 'iphone-safari-more'
+    || variant === 'android-prompt' || variant === 'android-firefox' || variant === 'android-menu';
+}
+
 function chromePage(variant) {
-  const topShare = variant === 'iphone-chrome' || variant === 'ipad-safari';
+  const topShare = isTopCrop(variant);
   const showMore = variant === 'iphone-safari-more';
-  const bottomShare = variant === 'iphone-safari-share' || showMore;
+  const bottomShare = variant === 'iphone-safari-share';
   const android = variant === 'android-prompt' || variant === 'android-firefox' || variant === 'android-menu';
 
+  // Compact (iOS 26 default): floating address bar sits at the bottom with … on the right.
   const chromeTop = topShare
     ? `<div class="a2hs-chrome a2hs-chrome-top">
         <span class="a2hs-pill"></span>
@@ -67,19 +78,26 @@ function chromePage(variant) {
       </div>`;
 
   let chromeBottom = '';
-  if (bottomShare) {
+  if (showMore) {
+    chromeBottom = `<div class="a2hs-chrome a2hs-chrome-bottom a2hs-compact-bar">
+      <span class="a2hs-pill"></span>
+      <span class="a2hs-tool a2hs-more-target" data-target="more">${moreGlyph()}</span>
+    </div>
+    <div class="a2hs-home-indicator" aria-hidden="true"></div>`;
+  } else if (bottomShare) {
     chromeBottom = `<div class="a2hs-chrome a2hs-chrome-bottom">
-      <span class="a2hs-tool muted"></span>
+      <span class="a2hs-tool muted" aria-hidden="true"></span>
       <span class="a2hs-tool a2hs-share-target" data-target="share">${shareGlyph()}</span>
-      ${showMore
-        ? `<span class="a2hs-tool a2hs-more-target" data-target="more">${moreGlyph()}</span>`
-        : '<span class="a2hs-tool muted"></span>'}
-    </div>`;
+      <span class="a2hs-tool muted" aria-hidden="true"></span>
+    </div>
+    <div class="a2hs-home-indicator" aria-hidden="true"></div>`;
   } else if (android) {
     chromeBottom = `<div class="a2hs-chrome a2hs-chrome-bottom">
-      <span class="a2hs-tool muted"></span>
+      <span class="a2hs-tool muted" aria-hidden="true"></span>
       <span class="a2hs-tool a2hs-menu-target" data-target="menu">${menuGlyph()}</span>
     </div>`;
+  } else if (topShare) {
+    chromeBottom = `<div class="a2hs-home-indicator" aria-hidden="true"></div>`;
   } else {
     chromeBottom = `<div class="a2hs-chrome a2hs-chrome-bottom">
       <span class="a2hs-tool muted"></span>
@@ -95,20 +113,32 @@ function chromePage(variant) {
       <div class="a2hs-note-line short"></div>
       <div class="a2hs-note-check"></div>
       <div class="a2hs-note-line mid"></div>
+      <div class="a2hs-note-line"></div>
+      <div class="a2hs-note-line short"></div>
+      <div class="a2hs-note-check"></div>
+      <div class="a2hs-note-line"></div>
     </div>
-    ${chromeBottom}`;
+    ${chromeBottom}
+    ${showMore ? `<div class="a2hs-more-menu" data-phase="more-menu" hidden>
+      <div class="a2hs-more-menu-row quiet"><span></span></div>
+      <div class="a2hs-more-menu-row a2hs-share-menu-target" data-target="share-menu">
+        ${shareGlyph()}
+        <span>Share</span>
+      </div>
+      <div class="a2hs-more-menu-row quiet"><span></span></div>
+    </div>` : ''}`;
 }
 
 function sheetMarkup(variant) {
   if (variant === 'android-prompt') {
     return `<div class="a2hs-sheet a2hs-android-sheet" data-phase="sheet">
       <div class="a2hs-panel a2hs-android-card">
-        <img class="a2hs-android-icon" src="${ICON_SRC}" alt="" width="36" height="36" decoding="async">
+        <img class="a2hs-android-icon" src="${ICON_SRC}" alt="" width="40" height="40" decoding="async">
         <div class="a2hs-android-copy">
           <span class="a2hs-android-name">Core Sample</span>
           <span class="a2hs-android-host">joecoffey.me</span>
         </div>
-        <button type="button" class="a2hs-android-install" tabindex="-1">Install</button>
+        <button type="button" class="a2hs-android-install" data-target="add" tabindex="-1">Install</button>
       </div>
     </div>`;
   }
@@ -118,119 +148,210 @@ function sheetMarkup(variant) {
         <div class="a2hs-menu-row quiet"><span></span></div>
         <div class="a2hs-menu-row quiet"><span></span></div>
         <div class="a2hs-menu-row a2hs-ath-row" data-target="ath">
-          ${plusHomeGlyph()}
           <span>Add to Home screen</span>
+          ${plusHomeGlyph()}
         </div>
         <div class="a2hs-menu-row quiet"><span></span></div>
       </div>
     </div>`;
   }
+
+  // iOS 26 share sheets often hide ATHS behind View More / a longer list.
+  // Show both so the tap lands on ATHS whether the visitor scrolled or expanded.
+  const needsViewMore = variant === 'iphone-safari-more';
+  const sheetRows = needsViewMore
+    ? `<div class="a2hs-sheet-row quiet"><span></span><span class="a2hs-sheet-chev"></span></div>
+            <div class="a2hs-sheet-row quiet"><span></span><span class="a2hs-sheet-chev"></span></div>
+            <div class="a2hs-sheet-row a2hs-view-more" data-target="view-more">
+              <span>View More</span>
+              <span class="a2hs-sheet-chev"></span>
+            </div>
+            <div class="a2hs-sheet-row a2hs-ath-row" data-target="ath">
+              <span>Add to Home Screen</span>
+              ${plusHomeGlyph()}
+            </div>`
+    : `<div class="a2hs-sheet-row quiet"><span></span><span class="a2hs-sheet-chev"></span></div>
+            <div class="a2hs-sheet-row a2hs-ath-row" data-target="ath">
+              <span>Add to Home Screen</span>
+              ${plusHomeGlyph()}
+            </div>
+            <div class="a2hs-sheet-row quiet"><span></span><span class="a2hs-sheet-chev"></span></div>`;
+
   return `<div class="a2hs-sheet" data-phase="sheet">
     <div class="a2hs-panel">
       <div class="a2hs-sheet-handle"></div>
-      <div class="a2hs-sheet-apps"><span></span><span></span><span></span><span></span></div>
-      <div class="a2hs-sheet-rows">
-        <div class="a2hs-sheet-row quiet"><span></span></div>
-        <div class="a2hs-sheet-row a2hs-ath-row" data-target="ath">
-          ${plusHomeGlyph()}
-          <span>Add to Home Screen</span>
+      <div class="a2hs-sheet-stage">
+        <div class="a2hs-sheet-list" data-phase="sheet-list">
+          <div class="a2hs-sheet-apphead">
+            <img src="${ICON_SRC}" alt="" width="28" height="28" decoding="async">
+            <div>
+              <div class="a2hs-sheet-appname">Core Sample</div>
+              <div class="a2hs-sheet-domain">joecoffey.me</div>
+            </div>
+          </div>
+          <div class="a2hs-sheet-group">
+            ${sheetRows}
+          </div>
         </div>
-        <div class="a2hs-sheet-row quiet"><span></span></div>
+        <div class="a2hs-sheet-confirm" data-phase="sheet-confirm">
+          <div class="a2hs-confirm-bar">
+            <span class="a2hs-confirm-title">Add to Home Screen</span>
+            <button type="button" class="a2hs-confirm-add" data-target="add" tabindex="-1">Add</button>
+          </div>
+          <div class="a2hs-confirm-body">
+            <img class="a2hs-confirm-icon" src="${ICON_SRC}" alt="" width="44" height="44" decoding="async">
+            <div class="a2hs-confirm-name">Core Sample</div>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-  <div class="a2hs-confirm" data-phase="confirm">
-    <div class="a2hs-confirm-card">
-      <img class="a2hs-confirm-icon" src="${ICON_SRC}" alt="" width="40" height="40" decoding="async">
-      <div class="a2hs-confirm-title">Core Sample</div>
-      <button type="button" class="a2hs-confirm-add" data-target="add" tabindex="-1">Add</button>
     </div>
   </div>`;
 }
 
 function homeMarkup() {
+  // Keep the landed icon on the lower grid row so a bottom-cropped phone still shows it.
   return `<div class="a2hs-home" data-phase="home">
     <div class="a2hs-home-grid">
-      <span class="a2hs-home-slot"></span>
-      <span class="a2hs-home-slot"></span>
-      <span class="a2hs-home-slot"></span>
-      <span class="a2hs-home-slot"></span>
+      <span class="a2hs-home-slot"><i></i></span>
+      <span class="a2hs-home-slot"><i></i></span>
+      <span class="a2hs-home-slot"><i></i></span>
+      <span class="a2hs-home-slot"><i></i></span>
+      <span class="a2hs-home-slot"><i></i></span>
       <span class="a2hs-home-slot empty">
-        <span class="a2hs-home-app">
-          <img src="${ICON_SRC}" alt="" width="34" height="34" decoding="async">
+        <span class="a2hs-home-app" data-target="home-icon">
+          <img src="${ICON_SRC}" alt="" width="40" height="40" decoding="async">
           <em>Core Sample</em>
         </span>
       </span>
-      <span class="a2hs-home-slot"></span>
-      <span class="a2hs-home-slot"></span>
-      <span class="a2hs-home-slot"></span>
+      <span class="a2hs-home-slot"><i></i></span>
+      <span class="a2hs-home-slot"><i></i></span>
+    </div>
+    <div class="a2hs-dock">
+      <span></span><span></span><span></span><span></span>
     </div>
   </div>`;
 }
 
-function pointerMarkup(pointer) {
-  if (!pointer) return '';
+function realPointerMarkup(pointer) {
+  if (!pointer || pointer.omit) return '';
   const side = pointer.side === 'top' ? 'top' : 'bottom';
   const align = pointer.align === 'end' ? 'end' : pointer.align === 'start' ? 'start' : 'center';
-  return `<div class="a2hs-edge-pointer a2hs-edge-${side} a2hs-edge-${align}" aria-hidden="true">
-    <svg viewBox="0 0 24 24" width="16" height="16" focusable="false">
-      <path fill="currentColor" d="M12 4.5 18 12h-4v7.5h-4V12H6z"/>
+  return `<div class="a2hs-real-pointer a2hs-real-${side} a2hs-real-${align}" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+      <path fill="currentColor" d="M12 4.5 18.5 13h-4v6.5h-5V13h-4z"/>
     </svg>
   </div>`;
 }
 
 function phoneChrome(variant) {
+  const crop = isTopCrop(variant) ? 'top' : 'bottom';
   if (variant === 'in-app') {
-    return `<div class="a2hs-phone" data-variant="${escapeHtml(variant)}">
-      <div class="a2hs-screen">
-        <div class="a2hs-page a2hs-page-alone">
-          <div class="a2hs-note-title"></div>
-          <div class="a2hs-note-line"></div>
-          <div class="a2hs-note-line short"></div>
+    return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
+      <div class="a2hs-bezel">
+        <div class="a2hs-screen">
+          <div class="a2hs-page a2hs-page-alone">
+            <div class="a2hs-note-title"></div>
+            <div class="a2hs-note-line"></div>
+            <div class="a2hs-note-line short"></div>
+          </div>
+          <div class="a2hs-inapp-banner">Open in Safari</div>
         </div>
-        <div class="a2hs-inapp-banner">Open in Safari</div>
       </div>
     </div>`;
   }
   if (variant === 'generic' || variant === 'generic-ios') {
-    return `<div class="a2hs-phone" data-variant="${escapeHtml(variant)}">
-      <div class="a2hs-screen">
-        ${chromePage('generic')}
-        <div class="a2hs-generic-hint">Share</div>
+    return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
+      <div class="a2hs-bezel">
+        <div class="a2hs-screen">
+          ${chromePage('generic')}
+          <div class="a2hs-generic-hint">Share</div>
+        </div>
       </div>
     </div>`;
   }
-  return `<div class="a2hs-phone" data-variant="${escapeHtml(variant)}">
-    <div class="a2hs-screen">
-      <div class="a2hs-safari" data-phase="safari">${chromePage(variant)}</div>
-      <div class="a2hs-dim" data-phase="dim"></div>
-      ${sheetMarkup(variant)}
-      ${homeMarkup()}
-      <span class="a2hs-finger" data-phase="finger"><span class="a2hs-dot"></span></span>
+  return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
+    <div class="a2hs-bezel">
+      <div class="a2hs-screen">
+        <div class="a2hs-safari" data-phase="safari">${chromePage(variant)}</div>
+        <div class="a2hs-dim" data-phase="dim"></div>
+        ${sheetMarkup(variant)}
+        ${homeMarkup()}
+        <span class="a2hs-finger" data-phase="finger"><span class="a2hs-dot"></span></span>
+      </div>
     </div>
   </div>`;
 }
 
-export function captionListHtml(captions, activeIndex = 0) {
+export function captionListHtml(captions, { activeIndex = 0, hint = '', allActive = false } = {}) {
   const items = (captions || []).map((text, index) => {
-    const active = index === activeIndex ? ' is-active' : '';
+    const active = allActive || index === activeIndex ? ' is-active' : '';
     return `<li class="a2hs-step${active}">${escapeHtml(text)}</li>`;
   }).join('');
-  return `<ol class="a2hs-steps">${items}</ol>`;
+  const hintHtml = hint
+    ? `<p class="a2hs-hint">${escapeHtml(hint)}</p>`
+    : '';
+  return `<div class="a2hs-copy">
+    <ol class="a2hs-steps">${items}</ol>
+    ${hintHtml}
+  </div>`;
 }
 
 export function installGuideMarkup(guide, { reduced = false } = {}) {
   const variant = guide?.id || 'generic';
   const captions = guide?.captions || [];
-  const pointer = guide?.confidence === 'high' || guide?.confidence === 'medium'
-    ? guide.pointer
-    : null;
+  const hint = guide?.hint || '';
+  const showPointer = guide?.confidence === 'high' && guide?.pointer;
   const staticClass = reduced ? ' is-static' : '';
-  return `<div class="a2hs-guide${staticClass}" data-variant="${escapeHtml(variant)}" aria-hidden="true">
-    ${phoneChrome(variant)}
-    ${pointer ? pointerMarkup(pointer) : ''}
+  const crop = isTopCrop(variant) ? 'top' : 'bottom';
+  return `<div class="a2hs-install-stack">
+    <div class="a2hs-guide${staticClass} a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}" aria-hidden="true">
+      ${phoneChrome(variant)}
+    </div>
+    ${captionListHtml(captions, { activeIndex: reduced ? -1 : 0, hint, allActive: reduced })}
   </div>
-  ${captionListHtml(captions, reduced ? -1 : 0)}`;
+  ${showPointer ? realPointerMarkup(guide.pointer) : ''}`;
+}
+
+/** Offset from stage center to target center, in CSS pixels. */
+export function measureTargetOffset(stage, target) {
+  if (!stage || !target || typeof stage.getBoundingClientRect !== 'function') {
+    return { x: 0, y: 0 };
+  }
+  const s = stage.getBoundingClientRect();
+  const t = target.getBoundingClientRect();
+  return {
+    x: (t.left + t.width / 2) - (s.left + s.width / 2),
+    y: (t.top + t.height / 2) - (s.top + s.height / 2),
+  };
+}
+
+export function tapSchedule(variant) {
+  if (variant === 'iphone-safari-more') {
+    return [
+      { at: 900, target: 'more', caption: 0 },
+      { at: 2100, target: 'share-menu', caption: 0 },
+      { at: 3600, target: 'view-more', caption: 1 },
+      { at: 4600, target: 'ath', caption: 1 },
+      { at: 5800, target: 'add', caption: 2 },
+    ];
+  }
+  if (variant === 'android-prompt') {
+    return [
+      { at: 1400, target: 'add', caption: 0 },
+    ];
+  }
+  if (variant === 'android-firefox' || variant === 'android-menu') {
+    return [
+      { at: 1200, target: 'menu', caption: 0 },
+      { at: 3000, target: 'ath', caption: 1 },
+    ];
+  }
+  // Classic share (and top-share variants).
+  return [
+    { at: 1100, target: 'share', caption: 0 },
+    { at: 3200, target: 'ath', caption: 1 },
+    { at: 4800, target: 'add', caption: 2 },
+  ];
 }
 
 function setCaptionActive(root, index) {
@@ -247,401 +368,323 @@ function clearAnims(anims) {
   }
 }
 
-function animate(el, keyframes, options, bag) {
-  if (!el || typeof el.animate !== 'function') return null;
-  // Linear iteration timing keeps offset marks honest. Put curves on keyframes.
-  // A large finite iteration count: Infinity becomes null in some WebKit builds.
-  const anim = el.animate(keyframes, {
-    ...options,
-    easing: 'linear',
-    iterations: 1e9,
+function normalizeKeyframeOffsets(keyframes) {
+  let prev = -1;
+  return keyframes.map((frame) => {
+    let offset = frame.offset;
+    if (typeof offset !== 'number' || Number.isNaN(offset)) offset = prev < 0 ? 0 : Math.min(1, prev + 0.001);
+    offset = Math.max(0, Math.min(1, offset));
+    if (offset <= prev) offset = Math.min(1, prev + 0.001);
+    prev = offset;
+    return { ...frame, offset };
   });
-  bag.push(anim);
-  return anim;
 }
 
-function timelineFor(variant) {
-  if (variant === 'android-prompt') {
-    return {
-      duration: 5600,
-      captions: [{ at: 0, index: 0 }],
-      build(root, bag, duration) {
-        const finger = root.querySelector('.a2hs-finger');
-        const dot = root.querySelector('.a2hs-dot');
-        const sheet = root.querySelector('.a2hs-sheet');
-        const install = root.querySelector('.a2hs-android-install');
-        const safari = root.querySelector('.a2hs-safari');
-        const home = root.querySelector('.a2hs-home');
-        const homeApp = root.querySelector('.a2hs-home-app');
-        const dim = root.querySelector('.a2hs-dim');
+function animate(el, keyframes, options, bag) {
+  if (!el || typeof el.animate !== 'function') return null;
+  try {
+    const anim = el.animate(normalizeKeyframeOffsets(keyframes), {
+      ...options,
+      easing: options.easing || 'linear',
+      iterations: options.iterations ?? 1e9,
+    });
+    bag.push(anim);
+    return anim;
+  } catch {
+    return null;
+  }
+}
 
-        animate(dim, [
-          { opacity: 0, offset: 0 },
-          { opacity: 0, offset: 0.2 },
-          { opacity: 0.28, offset: 0.34 },
-          { opacity: 0.28, offset: 0.7 },
-          { opacity: 0, offset: 0.8 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
+function resolveTarget(root, name) {
+  if (name === 'share') return root.querySelector('[data-target="share"]');
+  if (name === 'share-menu') return root.querySelector('[data-target="share-menu"]');
+  if (name === 'more') return root.querySelector('[data-target="more"]');
+  if (name === 'menu') return root.querySelector('[data-target="menu"]');
+  if (name === 'view-more') return root.querySelector('[data-target="view-more"]');
+  if (name === 'ath') return root.querySelector('[data-target="ath"]');
+  if (name === 'add') return root.querySelector('[data-target="add"]');
+  return null;
+}
 
-        animate(sheet, [
-          { transform: 'translateY(110%)', offset: 0 },
-          { transform: 'translateY(110%)', offset: 0.18 },
-          { transform: 'translateY(0%)', offset: 0.36 },
-          { transform: 'translateY(0%)', offset: 0.7 },
-          { transform: 'translateY(110%)', offset: 0.82 },
-          { transform: 'translateY(110%)', offset: 1 },
-        ], { duration, easing: EASE_SPRING, fill: 'both' }, bag);
+/** Pose overlay chrome so getBoundingClientRect matches the beat being tapped. */
+function poseForMeasure(root, targetName) {
+  const sheet = root.querySelector('.a2hs-sheet');
+  const list = root.querySelector('.a2hs-sheet-list');
+  const confirm = root.querySelector('.a2hs-sheet-confirm');
+  const moreMenu = root.querySelector('.a2hs-more-menu');
+  const restore = [];
 
-        animate(finger, [
-          { opacity: 0, transform: 'translate(0%, 0%)', offset: 0 },
-          { opacity: 1, transform: 'translate(0%, 0%)', offset: 0.1 },
-          { opacity: 1, transform: 'translate(28%, 36%)', offset: 0.22 },
-          { opacity: 1, transform: 'translate(28%, 36%)', offset: 0.3 },
-          { opacity: 1, transform: 'translate(18%, 18%)', offset: 0.48 },
-          { opacity: 1, transform: 'translate(18%, 18%)', offset: 0.58 },
-          { opacity: 0, transform: 'translate(18%, 18%)', offset: 0.68 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_OUT, fill: 'both' }, bag);
+  const setTemp = (el, props) => {
+    if (!el) return;
+    const prev = {};
+    for (const [key, value] of Object.entries(props)) {
+      prev[key] = el.style[key];
+      el.style[key] = value;
+    }
+    restore.push(() => {
+      for (const [key, value] of Object.entries(prev)) el.style[key] = value;
+    });
+  };
 
-        animate(dot, [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1)', offset: 0.22 },
-          { transform: 'scale(0.7)', offset: 0.26 },
-          { transform: 'scale(1)', offset: 0.3 },
-          { transform: 'scale(1)', offset: 0.5 },
-          { transform: 'scale(0.7)', offset: 0.54 },
-          { transform: 'scale(1)', offset: 0.58 },
-          { transform: 'scale(1)', offset: 1 },
-        ], { duration, easing: EASE_OUT, fill: 'both' }, bag);
-
-        if (install) {
-          animate(install, [
-            { transform: 'scale(1)', offset: 0 },
-            { transform: 'scale(1)', offset: 0.5 },
-            { transform: 'scale(0.94)', offset: 0.54 },
-            { transform: 'scale(1)', offset: 0.6 },
-            { transform: 'scale(1)', offset: 1 },
-          ], { duration, easing: EASE_OUT, fill: 'both' }, bag);
-        }
-
-        animate(safari, [
-          { opacity: 1, transform: 'scale(1)', offset: 0 },
-          { opacity: 1, transform: 'scale(1)', offset: 0.7 },
-          { opacity: 0, transform: 'scale(0.97)', offset: 0.8 },
-          { opacity: 0, transform: 'scale(0.97)', offset: 0.92 },
-          { opacity: 1, transform: 'scale(1)', offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
-
-        animate(home, [
-          { opacity: 0, offset: 0 },
-          { opacity: 0, offset: 0.72 },
-          { opacity: 1, offset: 0.8 },
-          { opacity: 1, offset: 0.92 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
-
-        animate(homeApp, [
-          { opacity: 0, transform: 'scale(0.45)', offset: 0 },
-          { opacity: 0, transform: 'scale(0.45)', offset: 0.76 },
-          { opacity: 1, transform: 'scale(1.06)', offset: 0.84 },
-          { opacity: 1, transform: 'scale(1)', offset: 0.88 },
-          { opacity: 1, transform: 'scale(1)', offset: 0.92 },
-          { opacity: 0, transform: 'scale(1)', offset: 1 },
-        ], { duration, easing: EASE_SPRING, fill: 'both' }, bag);
-      },
-    };
+  if (targetName === 'share-menu' || targetName === 'more') {
+    if (moreMenu) moreMenu.hidden = false;
+    setTemp(moreMenu, { opacity: '1', transform: 'none' });
+  }
+  if (targetName === 'view-more' || targetName === 'ath' || targetName === 'add' || targetName === 'menu') {
+    setTemp(sheet, { transform: 'translateY(0%)' });
+  }
+  if (targetName === 'add') {
+    setTemp(list, { opacity: '0', transform: 'translateX(-30%)' });
+    setTemp(confirm, { opacity: '1', transform: 'translateX(0%)' });
+  } else if (targetName === 'view-more' || targetName === 'ath') {
+    setTemp(list, { opacity: '1', transform: 'translateX(0%)' });
+    setTemp(confirm, { opacity: '0', transform: 'translateX(40%)' });
   }
 
-  if (variant === 'android-firefox' || variant === 'android-menu') {
-    return {
-      duration: 6400,
-      captions: [
-        { at: 0, index: 0 },
-        { at: 2400, index: 1 },
-      ],
-      build(root, bag, duration) {
-        const finger = root.querySelector('.a2hs-finger');
-        const dot = root.querySelector('.a2hs-dot');
-        const sheet = root.querySelector('.a2hs-sheet');
-        const row = root.querySelector('.a2hs-ath-row');
-        const home = root.querySelector('.a2hs-home');
-        const homeApp = root.querySelector('.a2hs-home-app');
-        const safari = root.querySelector('.a2hs-safari');
-        const dim = root.querySelector('.a2hs-dim');
+  return () => {
+    while (restore.length) restore.pop()();
+  };
+}
 
-        animate(dim, [
-          { opacity: 0, offset: 0 },
-          { opacity: 0, offset: 0.2 },
-          { opacity: 0.28, offset: 0.34 },
-          { opacity: 0.28, offset: 0.72 },
-          { opacity: 0, offset: 0.82 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
+/** Measure each tap with overlays posed; returns taps annotated with {offset}. */
+export function measureTapTargets(stage, root, taps) {
+  return (taps || []).map((tap) => {
+    const undo = poseForMeasure(root, tap.target);
+    const el = resolveTarget(root, tap.target);
+    void stage?.getBoundingClientRect?.();
+    if (el) void el.getBoundingClientRect();
+    const offset = measureTargetOffset(stage, el);
+    undo();
+    return { ...tap, offset };
+  });
+}
 
-        animate(sheet, [
-          { transform: 'translateY(0%) scale(0.96)', opacity: 0, offset: 0 },
-          { transform: 'translateY(0%) scale(0.96)', opacity: 0, offset: 0.2 },
-          { transform: 'translateY(0%) scale(1)', opacity: 1, offset: 0.34 },
-          { transform: 'translateY(0%) scale(1)', opacity: 1, offset: 0.72 },
-          { transform: 'translateY(0%) scale(0.96)', opacity: 0, offset: 0.82 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_SPRING, fill: 'both' }, bag);
-
-        animate(finger, [
-          { opacity: 0, transform: 'translate(0%, 0%)', offset: 0 },
-          { opacity: 1, transform: 'translate(30%, 38%)', offset: 0.14 },
-          { opacity: 1, transform: 'translate(30%, 38%)', offset: 0.22 },
-          { opacity: 1, transform: 'translate(4%, 4%)', offset: 0.4 },
-          { opacity: 1, transform: 'translate(4%, 4%)', offset: 0.52 },
-          { opacity: 0, transform: 'translate(4%, 4%)', offset: 0.62 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_OUT, fill: 'both' }, bag);
-
-        animate(dot, [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1)', offset: 0.14 },
-          { transform: 'scale(0.7)', offset: 0.18 },
-          { transform: 'scale(1)', offset: 0.22 },
-          { transform: 'scale(1)', offset: 0.42 },
-          { transform: 'scale(0.7)', offset: 0.46 },
-          { transform: 'scale(1)', offset: 0.5 },
-          { transform: 'scale(1)', offset: 1 },
-        ], { duration, easing: EASE_OUT, fill: 'both' }, bag);
-
-        if (row) {
-          animate(row, [
-            { offset: 0, backgroundColor: 'rgba(138, 83, 64, 0)' },
-            { offset: 0.44, backgroundColor: 'rgba(138, 83, 64, 0)' },
-            { offset: 0.48, backgroundColor: 'rgba(138, 83, 64, 0.16)' },
-            { offset: 0.62, backgroundColor: 'rgba(138, 83, 64, 0.16)' },
-            { offset: 0.7, backgroundColor: 'rgba(138, 83, 64, 0)' },
-          ], { duration, fill: 'both' }, bag);
-        }
-
-        animate(safari, [
-          { opacity: 1, offset: 0 },
-          { opacity: 1, offset: 0.7 },
-          { opacity: 0, offset: 0.8 },
-          { opacity: 0, offset: 0.92 },
-          { opacity: 1, offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
-
-        animate(home, [
-          { opacity: 0, offset: 0 },
-          { opacity: 0, offset: 0.72 },
-          { opacity: 1, offset: 0.8 },
-          { opacity: 1, offset: 0.92 },
-          { opacity: 0, offset: 1 },
-        ], { duration, easing: EASE_SOFT, fill: 'both' }, bag);
-
-        animate(homeApp, [
-          { opacity: 0, transform: 'scale(0.45)', offset: 0 },
-          { opacity: 0, transform: 'scale(0.45)', offset: 0.76 },
-          { opacity: 1, transform: 'scale(1.06)', offset: 0.84 },
-          { opacity: 1, transform: 'scale(1)', offset: 0.9 },
-          { opacity: 0, transform: 'scale(1)', offset: 1 },
-        ], { duration, easing: EASE_SPRING, fill: 'both' }, bag);
-      },
-    };
+function buildFingerKeyframes(measuredTaps, duration) {
+  const frames = [{ opacity: 0, transform: 'translate(0px, 0px)', offset: 0 }];
+  let last = 0;
+  for (const tap of measuredTaps) {
+    const x = tap.offset?.x || 0;
+    const y = tap.offset?.y || 0;
+    const arrive = Math.max(0, (tap.at - 350) / duration);
+    const press = tap.at / duration;
+    const release = Math.min(1, (tap.at + 180) / duration);
+    const fade = Math.min(1, (tap.at + 420) / duration);
+    if (arrive > last) {
+      frames.push({ opacity: 0, transform: `translate(${x}px, ${y}px)`, offset: arrive, easing: EASE_OUT });
+    }
+    const prePress = Math.max(last + 0.001, press - 0.01);
+    frames.push({ opacity: 1, transform: `translate(${x}px, ${y}px)`, offset: prePress });
+    frames.push({ opacity: 1, transform: `translate(${x}px, ${y}px)`, offset: press });
+    frames.push({ opacity: 1, transform: `translate(${x}px, ${y}px)`, offset: release, easing: EASE_SOFT });
+    frames.push({ opacity: 0, transform: `translate(${x}px, ${y}px)`, offset: fade });
+    last = fade;
   }
+  frames.push({ opacity: 0, transform: 'translate(0px, 0px)', offset: 1 });
+  return normalizeKeyframeOffsets(frames);
+}
 
+function buildDotPressKeyframes(taps, duration) {
+  const frames = [{ transform: 'scale(1)', offset: 0 }];
+  for (const tap of taps) {
+    const press = tap.at / duration;
+    const mid = Math.min(1, (tap.at + 90) / duration);
+    const up = Math.min(1, (tap.at + 180) / duration);
+    frames.push({ transform: 'scale(1)', offset: Math.max(0, press - 0.001), easing: EASE_OUT });
+    frames.push({ transform: `scale(${PRESS_SCALE})`, offset: mid, easing: EASE_OUT });
+    frames.push({ transform: 'scale(1)', offset: up });
+  }
+  frames.push({ transform: 'scale(1)', offset: 1 });
+  let prev = -1;
+  return frames.map((frame) => {
+    let offset = frame.offset;
+    if (offset <= prev) offset = Math.min(1, prev + 0.001);
+    prev = offset;
+    return { ...frame, offset };
+  });
+}
+
+function timelineFor(variant, stage, root) {
+  const schedule = tapSchedule(variant);
+  const taps = measureTapTargets(stage, root, schedule);
+  const duration = variant === 'android-prompt' ? 5600
+    : (variant === 'android-firefox' || variant === 'android-menu') ? 6400
+      : LOOP_MS;
   const moreFirst = variant === 'iphone-safari-more';
-  const topShare = variant === 'iphone-chrome' || variant === 'ipad-safari';
-  const shareXY = topShare ? 'translate(34%, -36%)' : 'translate(0%, 40%)';
-  const moreXY = 'translate(34%, 40%)';
+  const sheetRiseAt = moreFirst ? 0.28 : 0.22;
+  const athAt = (taps.find((t) => t.target === 'ath')?.at || 3200) / duration;
+  const addAt = (taps.find((t) => t.target === 'add')?.at || 4800) / duration;
+  // Confirm replaces the sheet list right after ATHS; Add is tapped on that confirm.
+  const confirmAt = Math.min(addAt - 0.08, athAt + 0.05);
+  const homeAt = Math.min(0.82, addAt + 0.12);
 
   return {
-    duration: LOOP_MS,
-    captions: moreFirst
-      ? [
-          { at: 0, index: 0 },
-          { at: 2800, index: 1 },
-          { at: 4400, index: 2 },
-        ]
-      : [
-          { at: 0, index: 0 },
-          { at: 2400, index: 1 },
-          { at: 4200, index: 2 },
-        ],
-    build(root, bag, duration) {
+    duration,
+    taps,
+    captions: taps.reduce((marks, tap) => {
+      if (!marks.length || marks[marks.length - 1].index !== tap.caption) {
+        marks.push({ at: tap.at - 200, index: tap.caption });
+      }
+      return marks;
+    }, [{ at: 0, index: 0 }]),
+    build(bag) {
       const finger = root.querySelector('.a2hs-finger');
       const dot = root.querySelector('.a2hs-dot');
       const sheet = root.querySelector('.a2hs-sheet');
-      const confirm = root.querySelector('.a2hs-confirm');
+      const list = root.querySelector('.a2hs-sheet-list');
+      const confirm = root.querySelector('.a2hs-sheet-confirm');
       const ath = root.querySelector('.a2hs-ath-row');
-      const add = root.querySelector('.a2hs-confirm-add');
+      const add = root.querySelector('.a2hs-confirm-add, .a2hs-android-install');
       const share = root.querySelector('.a2hs-share-target');
       const more = root.querySelector('.a2hs-more-target');
+      const moreMenu = root.querySelector('.a2hs-more-menu');
       const home = root.querySelector('.a2hs-home');
       const homeApp = root.querySelector('.a2hs-home-app');
       const safari = root.querySelector('.a2hs-safari');
       const dim = root.querySelector('.a2hs-dim');
-      const pointer = root.querySelector('.a2hs-edge-pointer')
-        || root.parentElement?.querySelector?.('.a2hs-edge-pointer');
 
-      const sheetRise = moreFirst ? 0.3 : 0.24;
-      const athAt = moreFirst ? 0.46 : 0.42;
-      const confirmAt = moreFirst ? 0.56 : 0.52;
-      const homeAt = 0.76;
+      if (moreMenu) moreMenu.hidden = false;
 
-      animate(dim, [
-        { opacity: 0, offset: 0 },
-        { opacity: 0, offset: sheetRise, easing: EASE_SOFT },
-        { opacity: 0.3, offset: sheetRise + 0.08 },
-        { opacity: 0.3, offset: homeAt - 0.04, easing: EASE_SOFT },
-        { opacity: 0, offset: homeAt + 0.04 },
-        { opacity: 0, offset: 1 },
-      ], { duration, fill: 'both' }, bag);
+      animate(finger, buildFingerKeyframes(taps, duration), { duration, fill: 'both' }, bag);
+      animate(dot, buildDotPressKeyframes(taps, duration), { duration, fill: 'both' }, bag);
 
-      animate(sheet, [
-        { transform: 'translateY(108%)', offset: 0 },
-        { transform: 'translateY(108%)', offset: sheetRise, easing: EASE_SPRING },
-        { transform: 'translateY(0%)', offset: sheetRise + 0.1 },
-        { transform: 'translateY(0%)', offset: confirmAt + 0.04, easing: EASE_OUT },
-        { transform: 'translateY(108%)', offset: confirmAt + 0.14 },
-        { transform: 'translateY(108%)', offset: 1 },
-      ], { duration, fill: 'both' }, bag);
-
-      if (confirm) {
-        animate(confirm, [
+      if (moreMenu && moreFirst) {
+        animate(moreMenu, [
           { opacity: 0, transform: 'scale(0.92)', offset: 0 },
-          { opacity: 0, transform: 'scale(0.92)', offset: confirmAt, easing: EASE_SPRING },
-          { opacity: 1, transform: 'scale(1)', offset: confirmAt + 0.06 },
-          { opacity: 1, transform: 'scale(1)', offset: homeAt - 0.04, easing: EASE_SOFT },
-          { opacity: 0, transform: 'scale(0.96)', offset: homeAt + 0.02 },
+          { opacity: 0, transform: 'scale(0.92)', offset: 0.12, easing: EASE_SPRING },
+          { opacity: 1, transform: 'scale(1)', offset: 0.16 },
+          { opacity: 1, transform: 'scale(1)', offset: sheetRiseAt - 0.02, easing: EASE_SOFT },
+          { opacity: 0, transform: 'scale(0.96)', offset: sheetRiseAt + 0.04 },
           { opacity: 0, offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
 
-      const fingerFrames = moreFirst
-        ? [
-            { opacity: 0, transform: 'translate(0%, 0%)', offset: 0, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(0%, 0%)', offset: 0.06, easing: EASE_OUT },
-            { opacity: 1, transform: moreXY, offset: 0.14 },
-            { opacity: 1, transform: moreXY, offset: 0.22, easing: EASE_OUT },
-            { opacity: 1, transform: shareXY, offset: 0.3 },
-            { opacity: 1, transform: shareXY, offset: 0.38, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(0%, 10%)', offset: athAt },
-            { opacity: 1, transform: 'translate(0%, 10%)', offset: athAt + 0.08, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(22%, -6%)', offset: confirmAt + 0.04 },
-            { opacity: 1, transform: 'translate(22%, -6%)', offset: confirmAt + 0.12, easing: EASE_SOFT },
-            { opacity: 0, transform: 'translate(22%, -6%)', offset: homeAt - 0.06 },
-            { opacity: 0, offset: 1 },
-          ]
-        : [
-            { opacity: 0, transform: 'translate(0%, 0%)', offset: 0, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(0%, 0%)', offset: 0.06, easing: EASE_OUT },
-            { opacity: 1, transform: shareXY, offset: 0.16 },
-            { opacity: 1, transform: shareXY, offset: 0.26, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(0%, 10%)', offset: athAt },
-            { opacity: 1, transform: 'translate(0%, 10%)', offset: athAt + 0.08, easing: EASE_OUT },
-            { opacity: 1, transform: 'translate(22%, -6%)', offset: confirmAt + 0.04 },
-            { opacity: 1, transform: 'translate(22%, -6%)', offset: confirmAt + 0.12, easing: EASE_SOFT },
-            { opacity: 0, transform: 'translate(22%, -6%)', offset: homeAt - 0.06 },
-            { opacity: 0, offset: 1 },
-          ];
-      animate(finger, fingerFrames, { duration, fill: 'both' }, bag);
-
-      animate(dot, [
-        { transform: 'scale(1)', offset: 0 },
-        { transform: 'scale(1)', offset: moreFirst ? 0.14 : 0.16, easing: EASE_OUT },
-        { transform: 'scale(0.68)', offset: moreFirst ? 0.17 : 0.19, easing: EASE_OUT },
-        { transform: 'scale(1)', offset: moreFirst ? 0.21 : 0.23 },
-        ...(moreFirst
-          ? [
-              { transform: 'scale(1)', offset: 0.3, easing: EASE_OUT },
-              { transform: 'scale(0.68)', offset: 0.33, easing: EASE_OUT },
-              { transform: 'scale(1)', offset: 0.37 },
-            ]
-          : [{ transform: 'scale(1)', offset: athAt - 0.01 }]),
-        { transform: 'scale(1)', offset: athAt, easing: EASE_OUT },
-        { transform: 'scale(0.68)', offset: athAt + 0.03, easing: EASE_OUT },
-        { transform: 'scale(1)', offset: athAt + 0.06 },
-        { transform: 'scale(1)', offset: confirmAt + 0.06, easing: EASE_OUT },
-        { transform: 'scale(0.68)', offset: confirmAt + 0.09, easing: EASE_OUT },
-        { transform: 'scale(1)', offset: confirmAt + 0.12 },
-        { transform: 'scale(1)', offset: 1 },
-      ], { duration, fill: 'both' }, bag);
-
-      if (more && moreFirst) {
-        animate(more, [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1)', offset: 0.15, easing: EASE_OUT },
-          { transform: 'scale(0.88)', offset: 0.18, easing: EASE_OUT },
-          { transform: 'scale(1)', offset: 0.22 },
-          { transform: 'scale(1)', offset: 1 },
+      if (dim) {
+        animate(dim, [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: sheetRiseAt, easing: EASE_SOFT },
+          { opacity: 0.32, offset: sheetRiseAt + 0.06 },
+          { opacity: 0.32, offset: homeAt - 0.04, easing: EASE_SOFT },
+          { opacity: 0, offset: homeAt + 0.04 },
+          { opacity: 0, offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
-      if (share) {
-        animate(share, [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1)', offset: moreFirst ? 0.31 : 0.17, easing: EASE_OUT },
-          { transform: 'scale(0.88)', offset: moreFirst ? 0.34 : 0.2, easing: EASE_OUT },
-          { transform: 'scale(1)', offset: moreFirst ? 0.38 : 0.24 },
-          { transform: 'scale(1)', offset: 1 },
+
+      if (sheet) {
+        animate(sheet, [
+          { transform: 'translateY(108%)', offset: 0 },
+          { transform: 'translateY(108%)', offset: sheetRiseAt, easing: EASE_SPRING },
+          { transform: 'translateY(0%)', offset: sheetRiseAt + 0.08 },
+          { transform: 'translateY(0%)', offset: homeAt - 0.06, easing: EASE_OUT },
+          { transform: 'translateY(108%)', offset: homeAt + 0.02 },
+          { transform: 'translateY(108%)', offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
+
+      if (list && confirm) {
+        animate(list, [
+          { transform: 'translateX(0%)', opacity: 1, offset: 0 },
+          { transform: 'translateX(0%)', opacity: 1, offset: confirmAt, easing: EASE_SOFT },
+          { transform: 'translateX(-30%)', opacity: 0, offset: confirmAt + 0.045 },
+          { transform: 'translateX(-30%)', opacity: 0, offset: 1 },
+        ], { duration, fill: 'both' }, bag);
+        animate(confirm, [
+          { transform: 'translateX(40%)', opacity: 0, offset: 0 },
+          { transform: 'translateX(40%)', opacity: 0, offset: confirmAt, easing: EASE_SOFT },
+          { transform: 'translateX(0%)', opacity: 1, offset: confirmAt + 0.045 },
+          { transform: 'translateX(0%)', opacity: 1, offset: homeAt - 0.05, easing: EASE_SOFT },
+          { transform: 'translateX(0%)', opacity: 0, offset: homeAt },
+          { opacity: 0, offset: 1 },
+        ], { duration, fill: 'both' }, bag);
+      }
+
       if (ath) {
         animate(ath, [
           { backgroundColor: 'rgba(138, 83, 64, 0)', offset: 0 },
-          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: athAt, easing: 'ease-out' },
-          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: athAt + 0.03 },
-          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: athAt + 0.1, easing: 'ease-out' },
-          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: athAt + 0.14 },
+          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: athAt - 0.01, easing: 'ease-out' },
+          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: athAt + 0.02 },
+          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: confirmAt + 0.02, easing: 'ease-out' },
+          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: confirmAt + 0.05 },
+        ], { duration, fill: 'both' }, bag);
+      }
+
+      if (more) {
+        animate(more, [
+          { transform: 'scale(1)', offset: 0 },
+          { transform: 'scale(1)', offset: 0.1, easing: EASE_OUT },
+          { transform: 'scale(0.9)', offset: 0.12, easing: EASE_OUT },
+          { transform: 'scale(1)', offset: 0.15 },
+          { transform: 'scale(1)', offset: 1 },
+        ], { duration, fill: 'both' }, bag);
+      }
+      if (share && !moreFirst) {
+        animate(share, [
+          { transform: 'scale(1)', offset: 0 },
+          { transform: 'scale(1)', offset: taps[0].at / duration - 0.01, easing: EASE_OUT },
+          { transform: 'scale(0.9)', offset: taps[0].at / duration + 0.01, easing: EASE_OUT },
+          { transform: 'scale(1)', offset: taps[0].at / duration + 0.04 },
+          { transform: 'scale(1)', offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
       if (add) {
         animate(add, [
           { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1)', offset: confirmAt + 0.06, easing: EASE_OUT },
-          { transform: 'scale(0.92)', offset: confirmAt + 0.09, easing: EASE_OUT },
-          { transform: 'scale(1)', offset: confirmAt + 0.13 },
+          { transform: 'scale(1)', offset: addAt - 0.005, easing: EASE_OUT },
+          { transform: 'scale(0.92)', offset: addAt + 0.015, easing: EASE_OUT },
+          { transform: 'scale(1)', offset: addAt + 0.04 },
           { transform: 'scale(1)', offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
 
-      animate(safari, [
-        { opacity: 1, transform: 'scale(1)', offset: 0 },
-        { opacity: 1, transform: 'scale(1)', offset: homeAt - 0.02, easing: EASE_SOFT },
-        { opacity: 0, transform: 'scale(0.97)', offset: homeAt + 0.05 },
-        { opacity: 0, transform: 'scale(0.97)', offset: 0.94, easing: EASE_SOFT },
-        { opacity: 1, transform: 'scale(1)', offset: 1 },
-      ], { duration, fill: 'both' }, bag);
-
-      animate(home, [
-        { opacity: 0, offset: 0 },
-        { opacity: 0, offset: homeAt, easing: EASE_SOFT },
-        { opacity: 1, offset: homeAt + 0.06 },
-        { opacity: 1, offset: 0.94, easing: EASE_SOFT },
-        { opacity: 0, offset: 1 },
-      ], { duration, fill: 'both' }, bag);
-
-      animate(homeApp, [
-        { opacity: 0, transform: 'scale(0.4)', offset: 0 },
-        { opacity: 0, transform: 'scale(0.4)', offset: homeAt + 0.04, easing: EASE_SPRING },
-        { opacity: 1, transform: 'scale(1.08)', offset: homeAt + 0.1, easing: EASE_OUT },
-        { opacity: 1, transform: 'scale(1)', offset: homeAt + 0.14 },
-        { opacity: 1, transform: 'scale(1)', offset: 0.94, easing: EASE_SOFT },
-        { opacity: 0, transform: 'scale(1)', offset: 1 },
-      ], { duration, fill: 'both' }, bag);
-
-      if (pointer) {
-        animate(pointer, [
-          { opacity: 0.85, offset: 0 },
-          { opacity: 0.85, offset: sheetRise - 0.02, easing: EASE_SOFT },
-          { opacity: 0, offset: sheetRise + 0.06 },
-          { opacity: 0, offset: 0.94, easing: EASE_SOFT },
-          { opacity: 0.85, offset: 1 },
+      if (safari) {
+        animate(safari, [
+          { opacity: 1, transform: 'scale(1)', offset: 0 },
+          { opacity: 1, transform: 'scale(1)', offset: homeAt - 0.02, easing: EASE_SOFT },
+          { opacity: 0, transform: 'scale(0.98)', offset: homeAt + 0.04 },
+          { opacity: 0, transform: 'scale(0.98)', offset: 0.94, easing: EASE_SOFT },
+          { opacity: 1, transform: 'scale(1)', offset: 1 },
         ], { duration, fill: 'both' }, bag);
       }
+      if (home) {
+        animate(home, [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: homeAt, easing: EASE_SOFT },
+          { opacity: 1, offset: homeAt + 0.05 },
+          { opacity: 1, offset: 0.94, easing: EASE_SOFT },
+          { opacity: 0, offset: 1 },
+        ], { duration, fill: 'both' }, bag);
+      }
+      if (homeApp) {
+        animate(homeApp, [
+          { opacity: 0, transform: 'scale(1.25)', offset: 0 },
+          { opacity: 0, transform: 'scale(1.25)', offset: homeAt + 0.03, easing: EASE_SPRING },
+          { opacity: 1, transform: 'scale(1.06)', offset: homeAt + 0.09, easing: EASE_OUT },
+          { opacity: 1, transform: 'scale(1)', offset: homeAt + 0.13 },
+          { opacity: 1, transform: 'scale(1)', offset: 0.94, easing: EASE_SOFT },
+          { opacity: 0, transform: 'scale(1)', offset: 1 },
+        ], { duration, fill: 'both' }, bag);
+      }
+
+      void isBottomToolbar;
     },
   };
 }
 
+function mountRealPointer(doc, guide) {
+  if (!guide?.pointer || guide.confidence !== 'high') return null;
+  const existing = doc.querySelector('.a2hs-real-pointer');
+  if (existing) existing.remove();
+  const wrap = doc.createElement('div');
+  wrap.innerHTML = realPointerMarkup(guide.pointer);
+  const node = wrap.firstElementChild;
+  if (!node) return null;
+  doc.body.appendChild(node);
+  return node;
+}
+
 export function mountInstallGuide(root, guide, options = {}) {
-  if (!root) return { destroy() {}, pause() {}, resume() {}, scrub() {} };
+  if (!root) return { destroy() {}, pause() {}, resume() {}, scrub() {}, tapCenters() { return []; } };
   const view = options.view || root.ownerDocument?.defaultView || globalThis;
+  const doc = root.ownerDocument || document;
   const reduced = options.reduced ?? prefersReducedMotion(view);
   const variant = guide?.id || 'generic';
   const anims = [];
@@ -651,8 +694,10 @@ export function mountInstallGuide(root, guide, options = {}) {
   let visibilityHandler = null;
   let observer = null;
   let plan = null;
+  let pointerNode = null;
 
   const guideRoot = root.querySelector('.a2hs-guide') || root;
+  const stage = guideRoot.querySelector('.a2hs-screen');
   const stepsRoot = root;
 
   function stopClock() {
@@ -687,9 +732,12 @@ export function mountInstallGuide(root, guide, options = {}) {
       setCaptionActive(stepsRoot, 0);
       return;
     }
-    plan = timelineFor(variant);
+    if (!stage) return;
+    // Force layout so measured centers are real.
+    void stage.getBoundingClientRect();
+    plan = timelineFor(variant, stage, guideRoot);
     running = true;
-    plan.build(guideRoot, anims, plan.duration);
+    plan.build(anims);
     raf = view.requestAnimationFrame(tick);
   }
 
@@ -726,15 +774,37 @@ export function mountInstallGuide(root, guide, options = {}) {
     setCaptionActive(stepsRoot, captionAt(ms));
   }
 
+  function tapCenters() {
+    if (!stage || !plan) return [];
+    const stageRect = stage.getBoundingClientRect();
+    return plan.taps.map((tap) => {
+      const offset = tap.offset || { x: 0, y: 0 };
+      return {
+        target: tap.target,
+        at: tap.at,
+        x: stageRect.left + stageRect.width / 2 + offset.x,
+        y: stageRect.top + stageRect.height / 2 + offset.y,
+        offset,
+      };
+    });
+  }
+
+  function fingerCenterAt(ms) {
+    scrub(ms);
+    const finger = guideRoot.querySelector('.a2hs-dot');
+    if (!finger) return null;
+    const rect = finger.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+
   function onVisibility() {
     if (view.document?.hidden) pause();
     else if (isOnScreen()) resume();
   }
 
   function isOnScreen() {
-    const node = guideRoot;
-    if (!node || typeof node.getBoundingClientRect !== 'function') return true;
-    const rect = node.getBoundingClientRect();
+    if (!guideRoot.getBoundingClientRect) return true;
+    const rect = guideRoot.getBoundingClientRect();
     const vh = view.innerHeight || 0;
     return rect.bottom > 0 && rect.top < vh;
   }
@@ -742,6 +812,10 @@ export function mountInstallGuide(root, guide, options = {}) {
   function destroy() {
     destroyed = true;
     stopClock();
+    if (pointerNode) {
+      pointerNode.remove();
+      pointerNode = null;
+    }
     if (visibilityHandler) {
       view.document?.removeEventListener?.('visibilitychange', visibilityHandler);
       visibilityHandler = null;
@@ -755,22 +829,34 @@ export function mountInstallGuide(root, guide, options = {}) {
   if (reduced) {
     guideRoot.classList.add('is-static');
     const sheet = guideRoot.querySelector('.a2hs-sheet');
-    const confirm = guideRoot.querySelector('.a2hs-confirm');
+    const list = guideRoot.querySelector('.a2hs-sheet-list');
+    const confirm = guideRoot.querySelector('.a2hs-sheet-confirm');
     const home = guideRoot.querySelector('.a2hs-home');
     const dim = guideRoot.querySelector('.a2hs-dim');
     const safari = guideRoot.querySelector('.a2hs-safari');
+    const ath = guideRoot.querySelector('.a2hs-ath-row');
     if (sheet) sheet.style.transform = 'translateY(0%)';
-    if (confirm) {
-      confirm.style.opacity = '1';
-      confirm.style.transform = 'scale(1)';
+    if (list) {
+      list.style.opacity = '1';
+      list.style.transform = 'translateX(0%)';
     }
+    if (confirm) {
+      confirm.style.opacity = '0';
+      confirm.style.transform = 'translateX(40%)';
+    }
+    if (ath) ath.style.backgroundColor = 'rgba(138, 83, 64, 0.14)';
     if (home) home.style.opacity = '0';
     if (dim) dim.style.opacity = '0.28';
     if (safari) safari.style.opacity = '1';
-    const items = stepsRoot.querySelectorAll('.a2hs-step');
-    items.forEach((item) => item.classList.add('is-active'));
+    stepsRoot.querySelectorAll('.a2hs-step').forEach((item) => item.classList.add('is-active'));
   } else {
-    startClock();
+    pointerNode = mountRealPointer(doc, guide);
+    // Double-rAF so layout settles before measuring tap targets.
+    view.requestAnimationFrame?.(() => {
+      view.requestAnimationFrame?.(() => {
+        if (!destroyed) startClock();
+      });
+    });
     visibilityHandler = onVisibility;
     view.document?.addEventListener?.('visibilitychange', visibilityHandler);
     if (typeof view.IntersectionObserver === 'function') {
@@ -784,7 +870,15 @@ export function mountInstallGuide(root, guide, options = {}) {
     }
   }
 
-  return { destroy, pause, resume, scrub };
+  return {
+    destroy,
+    pause,
+    resume,
+    scrub,
+    tapCenters,
+    fingerCenterAt,
+    get plan() { return plan; },
+  };
 }
 
 export function prefersInstallGuideReducedMotion(view = globalThis) {

@@ -130,13 +130,16 @@ function resolveGuideVariant({ kind, browser, iOS, iPhone, iPad, android, versio
     };
   }
   if (iOS && browser === 'safari' && (iPhone || !iPad)) {
+    // iOS 26+ Safari defaults to Compact: Share lives under …, and layout
+    // (Compact / Bottom / Top) is not detectable, so omit the real-screen pointer.
     const compactLikely = version && version.major >= 26;
     if (compactLikely) {
       return {
         id: 'iphone-safari-more',
         confidence: 'medium',
-        pointer: { side: 'bottom', align: 'end' },
-        captions: ['Tap Share or …', 'Choose Add to Home Screen', 'Tap Add'],
+        pointer: null,
+        captions: ['Tap …, then Share', 'Find Add to Home Screen', 'Tap Add'],
+        hint: 'Already see Share? Tap it directly.',
       };
     }
     return {
