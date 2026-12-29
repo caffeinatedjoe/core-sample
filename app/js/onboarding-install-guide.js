@@ -61,6 +61,18 @@ function isBottomToolbar(variant) {
     || variant === 'android-prompt' || variant === 'android-firefox' || variant === 'android-menu';
 }
 
+function notePage(extraClass = '') {
+  return `<div class="a2hs-page${extraClass ? ` ${extraClass}` : ''}">
+      <div class="a2hs-note-title"></div>
+      <div class="a2hs-note-line"></div>
+      <div class="a2hs-note-line short"></div>
+      <div class="a2hs-note-task">
+        <span class="a2hs-note-box"></span>
+        <span class="a2hs-note-task-line"></span>
+      </div>
+    </div>`;
+}
+
 function chromePage(variant) {
   const topShare = isTopCrop(variant);
   const showMore = variant === 'iphone-safari-more';
@@ -107,17 +119,7 @@ function chromePage(variant) {
   }
 
   return `${chromeTop}
-    <div class="a2hs-page">
-      <div class="a2hs-note-title"></div>
-      <div class="a2hs-note-line"></div>
-      <div class="a2hs-note-line short"></div>
-      <div class="a2hs-note-check"></div>
-      <div class="a2hs-note-line mid"></div>
-      <div class="a2hs-note-line"></div>
-      <div class="a2hs-note-line short"></div>
-      <div class="a2hs-note-check"></div>
-      <div class="a2hs-note-line"></div>
-    </div>
+    ${notePage()}
     ${chromeBottom}
     ${showMore ? `<div class="a2hs-more-menu" data-phase="more-menu" hidden>
       <div class="a2hs-more-menu-row quiet"><span></span></div>
@@ -148,6 +150,7 @@ function sheetMarkup(variant) {
         <div class="a2hs-menu-row quiet"><span></span></div>
         <div class="a2hs-menu-row quiet"><span></span></div>
         <div class="a2hs-menu-row a2hs-ath-row" data-target="ath">
+          <span class="a2hs-ath-glow"></span>
           <span>Add to Home screen</span>
           ${plusHomeGlyph()}
         </div>
@@ -167,11 +170,13 @@ function sheetMarkup(variant) {
               <span class="a2hs-sheet-chev"></span>
             </div>
             <div class="a2hs-sheet-row a2hs-ath-row" data-target="ath">
+              <span class="a2hs-ath-glow"></span>
               <span>Add to Home Screen</span>
               ${plusHomeGlyph()}
             </div>`
     : `<div class="a2hs-sheet-row quiet"><span></span><span class="a2hs-sheet-chev"></span></div>
             <div class="a2hs-sheet-row a2hs-ath-row" data-target="ath">
+              <span class="a2hs-ath-glow"></span>
               <span>Add to Home Screen</span>
               ${plusHomeGlyph()}
             </div>
@@ -243,46 +248,34 @@ function realPointerMarkup(pointer) {
   </div>`;
 }
 
-function phoneChrome(variant) {
-  const crop = isTopCrop(variant) ? 'top' : 'bottom';
-  if (variant === 'in-app') {
-    return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
+function wrapPhone(variant, crop, inner) {
+  return `<div class="a2hs-frame a2hs-crop-${crop}">
+    <div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
       <div class="a2hs-bezel">
-        <div class="a2hs-screen">
-          <div class="a2hs-page a2hs-page-alone">
-            <div class="a2hs-note-title"></div>
-            <div class="a2hs-note-line"></div>
-            <div class="a2hs-note-line short"></div>
-          </div>
-          <div class="a2hs-inapp-banner">Open in Safari</div>
-        </div>
-      </div>
-    </div>`;
-  }
-  if (variant === 'generic' || variant === 'generic-ios') {
-    return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
-      <div class="a2hs-bezel">
-        <div class="a2hs-screen">
-          ${chromePage('generic')}
-          <div class="a2hs-generic-hint">Share</div>
-        </div>
-      </div>
-    </div>`;
-  }
-  return `<div class="a2hs-phone a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}">
-    <div class="a2hs-bezel">
-      <div class="a2hs-screen">
-        <div class="a2hs-safari" data-phase="safari">${chromePage(variant)}</div>
-        <div class="a2hs-dim" data-phase="dim"></div>
-        ${sheetMarkup(variant)}
-        ${homeMarkup()}
-        <span class="a2hs-finger" data-phase="finger"><span class="a2hs-dot"></span></span>
+        <div class="a2hs-screen">${inner}</div>
       </div>
     </div>
   </div>`;
 }
 
-export function captionListHtml(captions, { activeIndex = 0, hint = '', allActive = false } = {}) {
+function phoneChrome(variant) {
+  const crop = isTopCrop(variant) ? 'top' : 'bottom';
+  if (variant === 'in-app') {
+    return wrapPhone(variant, crop, `${notePage('a2hs-page-alone')}
+          <div class="a2hs-inapp-banner">Open in Safari</div>`);
+  }
+  if (variant === 'generic' || variant === 'generic-ios') {
+    return wrapPhone(variant, crop, `${chromePage('generic')}
+          <div class="a2hs-generic-hint">Share</div>`);
+  }
+  return wrapPhone(variant, crop, `<div class="a2hs-safari" data-phase="safari">${chromePage(variant)}</div>
+        <div class="a2hs-dim" data-phase="dim"></div>
+        ${sheetMarkup(variant)}
+        ${homeMarkup()}
+        <span class="a2hs-finger" data-phase="finger"><span class="a2hs-dot"></span></span>`);
+}
+
+export function captionListHtml(captions, { activeIndex = 0, hint = '', allActive = false, storageNote = '' } = {}) {
   const items = (captions || []).map((text, index) => {
     const active = allActive || index === activeIndex ? ' is-active' : '';
     return `<li class="a2hs-step${active}">${escapeHtml(text)}</li>`;
@@ -290,13 +283,17 @@ export function captionListHtml(captions, { activeIndex = 0, hint = '', allActiv
   const hintHtml = hint
     ? `<p class="a2hs-hint">${escapeHtml(hint)}</p>`
     : '';
+  const noteHtml = storageNote
+    ? `<p class="a2hs-hint onboard-storage-warn">${escapeHtml(storageNote)}</p>`
+    : '';
   return `<div class="a2hs-copy">
     <ol class="a2hs-steps">${items}</ol>
     ${hintHtml}
+    ${noteHtml}
   </div>`;
 }
 
-export function installGuideMarkup(guide, { reduced = false } = {}) {
+export function installGuideMarkup(guide, { reduced = false, storageNote = '' } = {}) {
   const variant = guide?.id || 'generic';
   const captions = guide?.captions || [];
   const hint = guide?.hint || '';
@@ -307,7 +304,7 @@ export function installGuideMarkup(guide, { reduced = false } = {}) {
     <div class="a2hs-guide${staticClass} a2hs-crop-${crop}" data-variant="${escapeHtml(variant)}" aria-hidden="true">
       ${phoneChrome(variant)}
     </div>
-    ${captionListHtml(captions, { activeIndex: reduced ? -1 : 0, hint, allActive: reduced })}
+    ${captionListHtml(captions, { activeIndex: reduced ? -1 : 0, hint, allActive: reduced, storageNote })}
   </div>
   ${showPointer ? realPointerMarkup(guide.pointer) : ''}`;
 }
@@ -532,7 +529,7 @@ function timelineFor(variant, stage, root) {
       const sheet = root.querySelector('.a2hs-sheet');
       const list = root.querySelector('.a2hs-sheet-list');
       const confirm = root.querySelector('.a2hs-sheet-confirm');
-      const ath = root.querySelector('.a2hs-ath-row');
+      const athGlow = root.querySelector('.a2hs-ath-glow');
       const add = root.querySelector('.a2hs-confirm-add, .a2hs-android-install');
       const share = root.querySelector('.a2hs-share-target');
       const more = root.querySelector('.a2hs-more-target');
@@ -597,13 +594,13 @@ function timelineFor(variant, stage, root) {
         ], { duration, fill: 'both' }, bag);
       }
 
-      if (ath) {
-        animate(ath, [
-          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: 0 },
-          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: athAt - 0.01, easing: 'ease-out' },
-          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: athAt + 0.02 },
-          { backgroundColor: 'rgba(138, 83, 64, 0.16)', offset: confirmAt + 0.02, easing: 'ease-out' },
-          { backgroundColor: 'rgba(138, 83, 64, 0)', offset: confirmAt + 0.05 },
+      if (athGlow) {
+        animate(athGlow, [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: athAt - 0.01, easing: EASE_OUT },
+          { opacity: 1, offset: athAt + 0.02 },
+          { opacity: 1, offset: confirmAt + 0.02, easing: EASE_OUT },
+          { opacity: 0, offset: confirmAt + 0.05 },
         ], { duration, fill: 'both' }, bag);
       }
 
@@ -834,7 +831,7 @@ export function mountInstallGuide(root, guide, options = {}) {
     const home = guideRoot.querySelector('.a2hs-home');
     const dim = guideRoot.querySelector('.a2hs-dim');
     const safari = guideRoot.querySelector('.a2hs-safari');
-    const ath = guideRoot.querySelector('.a2hs-ath-row');
+    const athGlow = guideRoot.querySelector('.a2hs-ath-glow');
     if (sheet) sheet.style.transform = 'translateY(0%)';
     if (list) {
       list.style.opacity = '1';
@@ -844,7 +841,7 @@ export function mountInstallGuide(root, guide, options = {}) {
       confirm.style.opacity = '0';
       confirm.style.transform = 'translateX(40%)';
     }
-    if (ath) ath.style.backgroundColor = 'rgba(138, 83, 64, 0.14)';
+    if (athGlow) athGlow.style.opacity = '1';
     if (home) home.style.opacity = '0';
     if (dim) dim.style.opacity = '0.28';
     if (safari) safari.style.opacity = '1';

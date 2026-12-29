@@ -52,11 +52,24 @@ test('install guide markup crops bottom for Compact More and omits in-phone arro
     confidence: 'medium',
   });
   assert.match(html, /a2hs-crop-bottom/);
+  assert.match(html, /a2hs-frame/);
   assert.match(html, /data-target="more"/);
   assert.match(html, /data-target="view-more"/);
   assert.match(html, /View More/);
+  assert.match(html, /a2hs-note-task/);
   assert.equal(html.includes('a2hs-real-pointer'), false);
   assert.equal(html.includes('a2hs-edge-pointer'), false);
+});
+
+test('install guide copy includes the storage note on the same left edge', () => {
+  const html = captionListHtml(['Tap Share'], {
+    hint: 'Already see Share? Tap it directly.',
+    storageNote: 'Safari can clear site data after about 7 days without a visit.',
+  });
+  assert.match(html, /a2hs-copy/);
+  assert.match(html, /Already see Share/);
+  assert.match(html, /onboard-storage-warn/);
+  assert.match(html, /Safari can clear site data/);
 });
 
 test('reduced-motion markup activates every caption', () => {

@@ -184,6 +184,10 @@ Replaces the static install SVG with a looping, single-timeline demo of Share �
 
 Cropped large-iPhone frame, measured touch targets, in-place sheet→confirm cross-slide, Home Screen dock, fixed real-screen pointer only when confidence is high. iOS 26+ demos Compact More → Share (pointer omitted; layout is ambiguous) with View More / Find Add to Home Screen wording.
 
+## v74 — A2HS crop, shadow, and spacing
+
+Separates drop-shadow from the crop mask so the phone's rounded corners are not boxed. Bottom-crop note content sits above the toolbar on a distinct screen surface. Compact Safari chrome is an inset capsule; the Home Screen grid uses four shrinking columns aligned with the dock. Share-sheet rows are a quiet grouped list. Captions and the storage note share one 8px spacing scale and the phone's width.
+
 ## v72 — Built-in GitHub client id and relay
 
 Onboarding sign-in is one "Sign in with GitHub" button. The public device-flow client id and relay ship in `github-defaults.js`. Settings → Advanced keeps optional overrides; empty means the default. Existing saved values and signed-in sessions stay as they are.

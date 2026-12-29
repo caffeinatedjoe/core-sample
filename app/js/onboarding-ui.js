@@ -319,15 +319,11 @@ export function mountOnboarding(doc, db, hooks = {}) {
     const lead = copy.body
       ? `<p class="onboard-lead">${escapeHtml(copy.body)}</p>`
       : '';
-    const persistNote = warn
-      ? `<p class="onboard-storage-warn">${escapeHtml(warn)}</p>`
-      : '';
     const installBtn = copy.action === 'install'
       ? `<button type="button" class="onboard-primary" data-act="install-app" ${deferredPrompt ? '' : 'disabled'}>${deferredPrompt ? 'Install app' : 'Install is not available yet'}</button>`
       : '';
-    return `${installGuideMarkup(guide, { reduced })}
+    return `${installGuideMarkup(guide, { reduced, storageNote: warn })}
       ${lead}
-      ${persistNote}
       ${installBtn}
       ${busy ? '<p class="onboard-note">Working…</p>' : ''}`;
   }
