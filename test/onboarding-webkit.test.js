@@ -66,3 +66,80 @@ test('webkit seeded Welcome after first-run boot leaves onboarding closed', { ti
     assert.deepEqual(errors, []);
   });
 });
+
+async function reachInstallStep(page) {
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByRole('button', { name: 'Nowhere yet' }).click();
+  await page.getByRole('button', { name: 'On this device only' }).click();
+  await page.waitForFunction(() => {
+    const heading = document.getElementById('onboarding-heading')?.textContent || '';
+    return heading === 'Add to Home Screen' || heading === 'Install Core Sample' || heading === 'Open in Safari';
+  });
+}
+
+function measureInstallFit(page) {
+  return page.evaluate(() => {
+    const sheet = document.getElementById('onboarding-sheet');
+    const card = sheet?.querySelector('.sheet-card');
+    const body = sheet?.querySelector('.onboard-body');
+    const guide = sheet?.querySelector('.a2hs-guide');
+    const steps = sheet?.querySelector('.a2hs-steps');
+    if (!card || !body) return { ok: false };
+    return {
+      ok: true,
+      bodyScroll: body.scrollHeight > body.clientHeight + 1,
+      cardScroll: card.scrollHeight > card.clientHeight + 1,
+      hasGuide: Boolean(guide),
+      stepCount: steps ? steps.querySelectorAll('.a2hs-step').length : 0,
+      guideHidden: guide?.getAttribute('aria-hidden') === 'true',
+      static: guide?.classList.contains('is-static') === true,
+    };
+  });
+}
+
+test('webkit install step renders the A2HS guide on iPhone without scrolling', { timeout: 90000 }, async (t) => {
+  await withPhone(t, async ({ page, url, errors }) => {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await waitForBootSettled(page);
+    await reachInstallStep(page);
+
+    const fit = await measureInstallFit(page);
+    assert.equal(fit.ok, true);
+    assert.equal(fit.hasGuide, true);
+    assert.equal(fit.guideHidden, true);
+    assert.ok(fit.stepCount >= 1);
+    assert.equal(fit.bodyScroll, false);
+    assert.equal(fit.cardScroll, false);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test('webkit install step fits a compact 375x667 viewport', { timeout: 90000 }, async (t) => {
+  await withPhone(t, async ({ page, url, errors }) => {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await waitForBootSettled(page);
+    await reachInstallStep(page);
+
+    const fit = await measureInstallFit(page);
+    assert.equal(fit.bodyScroll, false);
+    assert.equal(fit.cardScroll, false);
+    assert.deepEqual(errors, []);
+  }, { viewport: { width: 375, height: 667 } });
+});
+
+test('webkit install step shows the static guide under reduced motion', { timeout: 90000 }, async (t) => {
+  await withPhone(t, async ({ page, context, url, errors }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await waitForBootSettled(page);
+    await reachInstallStep(page);
+
+    const fit = await measureInstallFit(page);
+    assert.equal(fit.static, true);
+    assert.equal(fit.hasGuide, true);
+    const active = await page.locator('.a2hs-step.is-active').count();
+    assert.ok(active >= 1);
+    assert.deepEqual(errors, []);
+    void context;
+  });
+});

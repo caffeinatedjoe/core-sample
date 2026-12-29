@@ -57,7 +57,13 @@ import {
   isStandaloneDisplay,
   requestPersistentStorage,
   shouldShowInstallStep,
+  storageWarning,
 } from './onboarding-install.js';
+import {
+  installGuideMarkup,
+  mountInstallGuide,
+  prefersInstallGuideReducedMotion,
+} from './onboarding-install-guide.js';
 import {
   entriesFromFileList,
   entriesFromZipFile,
@@ -78,24 +84,6 @@ function escapeHtml(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-function iosShareSvg() {
-  return `<svg class="onboard-illo" viewBox="0 0 160 120" aria-hidden="true">
-    <rect x="40" y="18" width="80" height="90" rx="12" fill="none" stroke="currentColor" stroke-width="3"/>
-    <path d="M80 40v36" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <path d="M66 52l14-14 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="58" y="88" width="44" height="8" rx="2" fill="currentColor" opacity="0.35"/>
-  </svg>`;
-}
-
-function androidInstallSvg() {
-  return `<svg class="onboard-illo" viewBox="0 0 160 120" aria-hidden="true">
-    <rect x="36" y="22" width="88" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="3"/>
-    <circle cx="80" cy="96" r="4" fill="currentColor"/>
-    <path d="M80 40v28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <path d="M68 56l12 12 12-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
 }
 
 export function mountOnboarding(doc, db, hooks = {}) {
@@ -121,6 +109,7 @@ export function mountOnboarding(doc, db, hooks = {}) {
   let repoQuery = '';
   let importEntries = null;
   let deferredPrompt = null;
+  let installGuide = null;
   let platform = detectInstallPlatform(view.navigator?.userAgent || '', {
     standalone: isStandaloneDisplay(view),
   });
@@ -130,6 +119,13 @@ export function mountOnboarding(doc, db, hooks = {}) {
     deferredPrompt = event;
     if (state.step === STEPS.install) paint();
   });
+
+  function tearDownInstallGuide() {
+    if (installGuide) {
+      installGuide.destroy();
+      installGuide = null;
+    }
+  }
 
   async function persist() {
     await saveOnboardingState(db, state, { setMeta });
@@ -187,8 +183,10 @@ export function mountOnboarding(doc, db, hooks = {}) {
 
   function paint() {
     const step = state.step;
+    if (step !== STEPS.install) tearDownInstallGuide();
     if (step === STEPS.done) {
       hide();
+      tearDownInstallGuide();
       return;
     }
     show();
@@ -272,6 +270,15 @@ export function mountOnboarding(doc, db, hooks = {}) {
       });
     }
     card.innerHTML = html;
+    if (step === STEPS.install) {
+      tearDownInstallGuide();
+      installGuide = mountInstallGuide(card, platform.guide, {
+        view,
+        reduced: prefersInstallGuideReducedMotion(view),
+      });
+      // Expose scrubber for visual capture / debug without affecting production.
+      if (view) view.__a2hsGuide = installGuide;
+    }
   }
 
   function paintSignIn() {
@@ -315,15 +322,20 @@ export function mountOnboarding(doc, db, hooks = {}) {
 
   function paintInstall() {
     const copy = installCopy(platform);
-    const illo = platform.kind === 'ios' ? iosShareSvg() : androidInstallSvg();
-    const persistNote = platform.needsPersistNudge
-      ? '<p class="onboard-note onboard-strong">Home Screen apps keep notes when Safari would otherwise clear site data after about 7 days without a visit.</p>'
+    const guide = platform.guide || { id: 'generic', captions: [], pointer: null, confidence: 'low' };
+    const reduced = prefersInstallGuideReducedMotion(view);
+    const warn = storageWarning(platform);
+    const lead = copy.body
+      ? `<p class="onboard-lead">${escapeHtml(copy.body)}</p>`
+      : '';
+    const persistNote = warn
+      ? `<p class="onboard-storage-warn">${escapeHtml(warn)}</p>`
       : '';
     const installBtn = copy.action === 'install'
       ? `<button type="button" class="onboard-primary" data-act="install-app" ${deferredPrompt ? '' : 'disabled'}>${deferredPrompt ? 'Install app' : 'Install is not available yet'}</button>`
       : '';
-    return `${illo}
-      <p class="onboard-lead">${escapeHtml(copy.body)}</p>
+    return `${installGuideMarkup(guide, { reduced })}
+      ${lead}
       ${persistNote}
       ${installBtn}
       ${busy ? '<p class="onboard-note">Working…</p>' : ''}`;

@@ -3407,6 +3407,539 @@ html.viewer-scroll-lock body {
   color: var(--accent);
 }
 
+/* Add to Home Screen animated guide */
+.a2hs-guide {
+  position: relative;
+  width: min(100%, 220px);
+  margin: 0 auto 10px;
+  user-select: none;
+  pointer-events: none;
+}
+
+.a2hs-phone {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 14.5;
+  max-height: 248px;
+  margin: 0 auto;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 10px 28px var(--shadow);
+  overflow: hidden;
+}
+
+.a2hs-screen {
+  position: absolute;
+  inset: 7px;
+  border-radius: 16px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.a2hs-safari,
+.a2hs-home,
+.a2hs-sheet,
+.a2hs-confirm,
+.a2hs-dim {
+  position: absolute;
+  inset: 0;
+}
+
+.a2hs-dim {
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.a2hs-chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  min-height: 28px;
+}
+
+.a2hs-chrome-top {
+  justify-content: space-between;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+
+.a2hs-chrome-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: space-around;
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+.a2hs-pill {
+  flex: 1;
+  height: 12px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.a2hs-tool {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.a2hs-tool.muted {
+  background: color-mix(in srgb, var(--soft) 70%, transparent);
+  color: transparent;
+}
+
+.a2hs-glyph,
+.a2hs-row-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.a2hs-page {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 36px;
+  bottom: 36px;
+}
+
+.a2hs-page-alone {
+  top: 18px;
+  bottom: 48px;
+}
+
+.a2hs-note-title,
+.a2hs-note-line,
+.a2hs-note-check {
+  border-radius: 5px;
+  background: var(--soft);
+}
+
+.a2hs-note-title {
+  width: 48%;
+  height: 10px;
+  margin-bottom: 10px;
+  background: color-mix(in srgb, var(--ink) 18%, var(--soft));
+}
+
+.a2hs-note-line {
+  height: 7px;
+  margin-bottom: 7px;
+  width: 100%;
+}
+
+.a2hs-note-line.short { width: 62%; }
+.a2hs-note-line.mid { width: 78%; }
+
+.a2hs-note-check {
+  width: 54%;
+  height: 11px;
+  margin: 10px 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--soft));
+}
+
+.a2hs-sheet {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  z-index: 2;
+  padding: 0;
+  /* Initial off-screen pose comes from WAAPI fill, not a competing CSS transform. */
+}
+
+.a2hs-panel {
+  background: var(--surface);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -6px 20px var(--shadow);
+  padding: 8px 0 10px;
+}
+
+.a2hs-sheet-handle {
+  width: 28px;
+  height: 3px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  margin: 0 auto 8px;
+}
+
+.a2hs-sheet-apps {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 2px 12px 8px;
+}
+
+.a2hs-sheet-apps span {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--soft);
+  opacity: 0.7;
+}
+
+.a2hs-sheet-rows {
+  padding: 0 8px;
+}
+
+.a2hs-sheet-row,
+.a2hs-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.a2hs-sheet-row.quiet span,
+.a2hs-menu-row.quiet span {
+  display: block;
+  height: 7px;
+  width: 58%;
+  border-radius: 4px;
+  background: var(--soft);
+  opacity: 0.75;
+}
+
+.a2hs-ath-row {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.a2hs-ath-row .a2hs-row-icon {
+  color: var(--accent);
+}
+
+.a2hs-confirm {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.a2hs-confirm-card {
+  width: 72%;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 24px var(--shadow);
+  padding: 12px 12px 10px;
+  text-align: center;
+}
+
+.a2hs-confirm-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: block;
+  margin: 0 auto 6px;
+}
+
+.a2hs-confirm-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.a2hs-confirm-add {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 8px;
+  min-height: 28px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.a2hs-home {
+  z-index: 4;
+  opacity: 0;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  padding: 16px 12px;
+}
+
+.a2hs-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 8px;
+  width: 100%;
+}
+
+.a2hs-home-slot {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--soft) 85%, transparent);
+  opacity: 0.55;
+  position: relative;
+}
+
+.a2hs-home-slot.empty {
+  background: transparent;
+  opacity: 1;
+}
+
+.a2hs-home-app {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+}
+
+.a2hs-home-app img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: block;
+}
+
+.a2hs-home-app em {
+  font-style: normal;
+  font-size: 7px;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.a2hs-finger {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.a2hs-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  will-change: transform;
+}
+
+.a2hs-android-sheet {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px;
+  z-index: 2;
+}
+
+.a2hs-android-card {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 20px var(--shadow);
+  padding: 10px;
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.a2hs-android-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.a2hs-android-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.a2hs-android-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.a2hs-android-host {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.a2hs-android-install {
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.a2hs-menu-sheet {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 28px 8px 8px;
+  transform: translateY(0);
+  z-index: 2;
+}
+
+.a2hs-menu-card {
+  width: 68%;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 20px var(--shadow);
+  padding: 6px;
+}
+
+.a2hs-inapp-banner,
+.a2hs-generic-hint {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 18px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.a2hs-edge-pointer {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+  animation: a2hs-pointer-nudge 1.6s ease-in-out infinite;
+}
+
+.a2hs-edge-bottom {
+  bottom: -2px;
+}
+
+.a2hs-edge-top {
+  top: -2px;
+  transform: rotate(180deg);
+}
+
+.a2hs-edge-center { left: 50%; margin-left: -11px; }
+.a2hs-edge-end { right: 10px; }
+.a2hs-edge-start { left: 10px; }
+
+.a2hs-guide.is-static .a2hs-finger,
+.a2hs-guide.is-static .a2hs-edge-pointer {
+  display: none;
+}
+
+.a2hs-steps {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.a2hs-step {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--muted);
+  opacity: 0.45;
+  counter-increment: a2hs;
+  display: grid;
+  grid-template-columns: 1.4em 1fr;
+  gap: 4px;
+  transition: opacity 180ms ease, color 180ms ease;
+}
+
+.a2hs-step::before {
+  content: counter(a2hs) ".";
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.a2hs-steps {
+  counter-reset: a2hs;
+}
+
+.a2hs-step.is-active {
+  opacity: 1;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.onboard-storage-warn {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@keyframes a2hs-pointer-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+
+.a2hs-edge-top.a2hs-edge-pointer {
+  animation-name: a2hs-pointer-nudge-up;
+}
+
+@keyframes a2hs-pointer-nudge-up {
+  0%, 100% { transform: rotate(180deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(4px); }
+}
+
+@media (max-height: 700px) {
+  .a2hs-phone {
+    max-height: 200px;
+  }
+
+  .a2hs-guide {
+    width: min(100%, 190px);
+    margin-bottom: 6px;
+  }
+
+  .a2hs-step {
+    font-size: 13px;
+  }
+
+  .onboard-body {
+    padding-top: 8px;
+  }
+
+  .onboard-lead {
+    margin-bottom: 12px;
+  }
+}
+
 .onboard-banner {
   position: absolute;
   left: 12px;

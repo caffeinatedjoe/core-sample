@@ -75,6 +75,7 @@ The product is one offline client. The page calls `api.github.com` directly for 
 | `onboarding-import.js` | Folder and zip vault import, ignored paths | v70 |
 | `onboarding-sample.js` | Sample vault for Just looking | v70 |
 | `onboarding-install.js` | Standalone detection, install copy, persist nudge | v70 |
+| `onboarding-install-guide.js` | Animated A2HS demo, captions, reduced-motion static | v72 |
 | `main.js` | Boot, keyboard viewport, service worker, persistent storage | 1 |
 
 ## Storage

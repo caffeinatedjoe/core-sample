@@ -1,5 +1,7 @@
 // Install-step helpers: standalone detection, platform hints, persist().
 
+const IN_APP_RE = /Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|LinkedInApp|Snapchat|Pinterest|MicroMessenger|GSA\//i;
+
 export function isStandaloneDisplay(globalObj = globalThis) {
   try {
     if (globalObj.matchMedia && globalObj.matchMedia('(display-mode: standalone)').matches) return true;
@@ -10,38 +12,162 @@ export function isStandaloneDisplay(globalObj = globalThis) {
   return Boolean(nav && nav.standalone === true);
 }
 
-export function detectInstallPlatform(ua = '', { standalone = false } = {}) {
+function safariVersion(ua) {
+  const match = String(ua || '').match(/\bVersion\/(\d+)(?:\.(\d+))?/i);
+  if (!match) return null;
+  return { major: Number(match[1]), minor: Number(match[2] || 0) };
+}
+
+function classifyBrowser(ua) {
   const text = String(ua || '');
-  const iOS = /iPhone|iPad|iPod/i.test(text) || ( /Macintosh/i.test(text) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
-  const android = /Android/i.test(text);
-  const firefox = /Firefox/i.test(text);
-  const edge = /Edg\//i.test(text);
+  const fxIOS = /FxiOS/i.test(text);
+  const edgIOS = /EdgiOS/i.test(text);
+  const firefox = fxIOS || (/Firefox/i.test(text) && !/Seamonkey/i.test(text));
+  const edge = edgIOS || /Edg\//i.test(text);
   const samsung = /SamsungBrowser/i.test(text);
-  const chrome = /Chrome|CriOS|Chromium/i.test(text) && !edge && !samsung;
-  const safari = /Safari/i.test(text) && !/Chrome|CriOS|Chromium|Edg\/|Firefox/i.test(text);
+  const chrome = (/Chrome|CriOS|Chromium/i.test(text) && !edge && !samsung && !fxIOS);
+  const safari = /Safari/i.test(text)
+    && !/Chrome|CriOS|Chromium|Edg\/|EdgiOS|FxiOS|Firefox/i.test(text);
+  const inApp = IN_APP_RE.test(text);
 
   let browser = 'other';
-  if (firefox) browser = 'firefox';
+  if (inApp) browser = 'in-app';
+  else if (firefox) browser = 'firefox';
   else if (edge) browser = 'edge';
   else if (samsung) browser = 'samsung';
   else if (chrome) browser = 'chrome';
   else if (safari) browser = 'safari';
 
+  return { browser, firefox, edge, samsung, chrome, safari, inApp, fxIOS, edgIOS };
+}
+
+export function detectInstallPlatform(ua = '', { standalone = false } = {}) {
+  const text = String(ua || '');
+  const iPhone = /iPhone/i.test(text);
+  const iPad = /iPad/i.test(text)
+    || (/Macintosh/i.test(text) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
+  const iPod = /iPod/i.test(text);
+  const iOS = iPhone || iPad || iPod;
+  const android = /Android/i.test(text);
+  const classed = classifyBrowser(text);
+  const version = classed.safari ? safariVersion(text) : null;
+
   let kind = 'skip';
   if (standalone) kind = 'skip';
+  else if (classed.inApp && iOS) kind = 'in-app';
   else if (iOS) kind = 'ios';
-  else if (android && (chrome || edge || samsung)) kind = 'android-prompt';
-  else if (android && firefox) kind = 'firefox-android';
+  else if (android && (classed.chrome || classed.edge || classed.samsung)) kind = 'android-prompt';
+  else if (android && classed.firefox) kind = 'firefox-android';
   else if (android) kind = 'android-manual';
   else kind = 'desktop';
 
+  const guide = resolveGuideVariant({
+    kind,
+    browser: classed.browser,
+    iOS,
+    iPhone,
+    iPad,
+    android,
+    version,
+  });
+
   return {
     kind,
-    browser,
+    browser: classed.browser,
     iOS,
+    iPhone,
+    iPad,
     android,
-    needsPersistNudge: iOS && !standalone,
+    safariVersion: version,
+    guide,
+    needsPersistNudge: iOS && !standalone && kind !== 'in-app',
     canBeforeInstallPrompt: kind === 'android-prompt',
+  };
+}
+
+function resolveGuideVariant({ kind, browser, iOS, iPhone, iPad, android, version }) {
+  if (kind === 'skip') {
+    return { id: 'skip', confidence: 'high', pointer: null, captions: [] };
+  }
+  if (kind === 'in-app') {
+    return {
+      id: 'in-app',
+      confidence: 'high',
+      pointer: null,
+      captions: ['Open in Safari'],
+    };
+  }
+  if (kind === 'android-prompt') {
+    return {
+      id: 'android-prompt',
+      confidence: 'high',
+      pointer: null,
+      captions: ['Tap Install'],
+    };
+  }
+  if (kind === 'firefox-android' || kind === 'android-manual') {
+    return {
+      id: kind === 'firefox-android' ? 'android-firefox' : 'android-menu',
+      confidence: 'high',
+      pointer: null,
+      captions: ['Open the browser menu', 'Choose Install or Add to Home screen'],
+    };
+  }
+  if (kind === 'desktop') {
+    return {
+      id: 'generic',
+      confidence: 'low',
+      pointer: null,
+      captions: ['Find Install app in the browser menu'],
+    };
+  }
+  if (iOS && browser === 'safari' && iPad) {
+    return {
+      id: 'ipad-safari',
+      confidence: 'high',
+      pointer: { side: 'top', align: 'end' },
+      captions: ['Tap Share', 'Choose Add to Home Screen', 'Tap Add'],
+    };
+  }
+  if (iOS && browser === 'safari' && (iPhone || !iPad)) {
+    const compactLikely = version && version.major >= 26;
+    if (compactLikely) {
+      return {
+        id: 'iphone-safari-more',
+        confidence: 'medium',
+        pointer: { side: 'bottom', align: 'end' },
+        captions: ['Tap Share or …', 'Choose Add to Home Screen', 'Tap Add'],
+      };
+    }
+    return {
+      id: 'iphone-safari-share',
+      confidence: 'high',
+      pointer: { side: 'bottom', align: 'center' },
+      captions: ['Tap Share', 'Choose Add to Home Screen', 'Tap Add'],
+    };
+  }
+  if (iOS && browser === 'chrome') {
+    return {
+      id: 'iphone-chrome',
+      confidence: 'high',
+      pointer: { side: 'top', align: 'end' },
+      captions: ['Tap Share', 'Choose Add to Home Screen', 'Tap Add'],
+    };
+  }
+  // Firefox and Edge on iOS: sources disagree on the exact control, so stay generic.
+  if (iOS && (browser === 'firefox' || browser === 'edge' || browser === 'other')) {
+    return {
+      id: 'generic-ios',
+      confidence: 'low',
+      pointer: null,
+      captions: ['Find the Share button', 'Choose Add to Home Screen', 'Tap Add'],
+    };
+  }
+  return {
+    id: 'generic',
+    confidence: 'low',
+    pointer: null,
+    captions: ['Find the Share button', 'Choose Add to Home Screen', 'Tap Add'],
   };
 }
 
@@ -65,6 +191,14 @@ export function installCopy(platform) {
   if (!platform || platform.kind === 'skip') {
     return { title: 'You are set', body: '', action: null, stronger: false };
   }
+  if (platform.kind === 'in-app') {
+    return {
+      title: 'Open in Safari',
+      body: 'This in-app browser cannot add Core Sample to your Home Screen. Open this page in Safari, then come back here.',
+      action: null,
+      stronger: true,
+    };
+  }
   if (platform.kind === 'android-prompt') {
     return {
       title: 'Install Core Sample',
@@ -74,14 +208,9 @@ export function installCopy(platform) {
     };
   }
   if (platform.kind === 'ios') {
-    const browserHint = platform.browser === 'safari'
-      ? 'Tap Share, then Add to Home Screen.'
-      : 'Tap Share (or the menu), then Add to Home Screen.';
     return {
       title: 'Add to Home Screen',
-      body: platform.needsPersistNudge
-        ? `${browserHint} Safari can clear site data after about 7 days without a visit. A Home Screen app keeps your notes.`
-        : browserHint,
+      body: '',
       action: null,
       stronger: platform.needsPersistNudge,
     };
@@ -89,7 +218,7 @@ export function installCopy(platform) {
   if (platform.kind === 'firefox-android') {
     return {
       title: 'Install Core Sample',
-      body: 'Open the Firefox menu, then Install or Add to Home screen.',
+      body: '',
       action: null,
       stronger: false,
     };
@@ -97,15 +226,20 @@ export function installCopy(platform) {
   if (platform.kind === 'android-manual') {
     return {
       title: 'Install Core Sample',
-      body: 'Use your browser menu to Install app or Add to Home screen.',
+      body: '',
       action: null,
       stronger: false,
     };
   }
   return {
     title: 'Install Core Sample',
-    body: 'Your browser may offer Install app in its menu. You can also keep using it in this tab.',
+    body: '',
     action: null,
     stronger: false,
   };
+}
+
+export function storageWarning(platform) {
+  if (!platform?.needsPersistNudge) return '';
+  return 'Safari can clear site data after about 7 days without a visit. A Home Screen app keeps your notes.';
 }
