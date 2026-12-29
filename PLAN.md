@@ -180,6 +180,10 @@ Implemented as core-sample-shell-v70 (shell cache later bumped to v71 for CSS). 
 
 Replaces the static install SVG with a looping, single-timeline demo of Share → Add to Home Screen → Add → Home Screen icon. Platform detection covers iPhone/iPad Safari (including Version/26+ Share-or-More wording), Chrome on iPhone, Android install prompt and menu browsers, FxiOS/EdgiOS, and in-app browsers. Reduced motion shows a static composition. Captions are a real ordered list; the illustration is aria-hidden.
 
+## v72 — Built-in GitHub client id and relay
+
+Onboarding sign-in is one "Sign in with GitHub" button. The public device-flow client id and relay ship in `github-defaults.js`. Settings → Advanced keeps optional overrides; empty means the default. Existing saved values and signed-in sessions stay as they are.
+
 ## Scripted vault pass
 
 Replaces the agent-driven live-vault tap-through. An anonymized fixture in `test/fixtures/vault/` is served by the local fake GitHub. Node checks cover sync (first download, edit/push, pull, conflict, Trash restore), sign-in (device flow, overlapping polls, 401 recheck, last-4 log, Sign in again), attachments (sidebar, embeds, paste/Image paths, folder rename with reused blob shas, missing blob skip), and Dataview TASK rollups. Playwright WebKit iPhone-13 standalone flows sign in, open the sidebar, edit with the format bar, add an image, create and rename an Untitled note from its title, add a comment and reply, and render a table and callout, each confirmed against the fake GitHub. It runs as a step of the CI `test` job after `npm test`, reusing the same WebKit install, with a pass/fail summary. It does not open Joe's private vault and does not use real GitHub OAuth.

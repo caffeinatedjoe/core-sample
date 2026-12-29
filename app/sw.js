@@ -57,6 +57,7 @@ const SHELL = [
   './js/onboarding-install.js',
   './js/onboarding-install-guide.js',
   './js/github-redact.js',
+  './js/github-defaults.js',
   './js/github-device.js',
   './js/github-api.js',
   './js/github-sync.js',

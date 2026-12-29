@@ -187,20 +187,21 @@
           </section>
           <section class="settings-group github-body" aria-labelledby="settings-github-heading">
             <h3 id="settings-github-heading">GitHub</h3>
-            <p class="github-lead">Sign in with a device code. The token stays on this phone. Saved notes sync with the branch after a short pause.</p>
+            <p class="github-lead">Sign in with a device code. The token stays on this phone. Notes sync directly between this device and GitHub after a short pause. GitHub asks for the repo scope, which covers all of your repositories.</p>
             <p id="github-storage" class="github-note"></p>
             <p id="github-token-meta" class="github-note" hidden></p>
             <p id="github-auth-failure" class="github-note" hidden></p>
             <div class="github-actions">
               <button type="button" id="github-copy-auth-log">Copy sign-in log</button>
             </div>
-            <details id="github-advanced" class="github-advanced is-bare" open>
+            <details id="github-advanced" class="github-advanced">
               <summary>Advanced</summary>
+              <p class="github-note">Optional overrides. Leave blank to use the built-in client id and relay.</p>
               <label>Client id
-                <input id="github-client-id" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="From your OAuth app">
+                <input id="github-client-id" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Built-in default">
               </label>
               <label>Relay URL
-                <input id="github-relay" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev">
+                <input id="github-relay" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Built-in default">
               </label>
               <div class="github-actions">
                 <button type="button" id="github-save-config">Save</button>

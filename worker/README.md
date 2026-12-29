@@ -13,7 +13,7 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-`wrangler deploy` prints the Worker URL, like `https://core-sample-github-relay.<account>.workers.dev`. Paste that origin into Core Sample. Do not add a path.
+`wrangler deploy` prints the Worker URL, like `https://core-sample-github-relay.<account>.workers.dev`. Core Sample ships with the public relay and client id already set. You only need Settings → GitHub → Advanced if you deploy your own Worker or OAuth app. Do not add a path to the relay origin.
 
 The OAuth app's client secret is not used. Do not put it in `wrangler.toml` or in the app.
 
@@ -25,6 +25,6 @@ GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.
 - Homepage URL: `https://joecoffey.me/core-sample/`
 - Authorization callback URL: `https://joecoffey.me/core-sample/`
 
-The device flow does not open the callback. GitHub still requires one. After creating the app, enable **Enable Device Flow**. Copy the client id into Core Sample. Leave the client secret where GitHub shows it.
+The device flow does not open the callback. GitHub still requires one. After creating the app, enable **Enable Device Flow**. Leave the client secret where GitHub shows it.
 
-In the installed app: Notes → GitHub. Paste the client id and the Worker origin. Save, then Connect.
+In the installed app: Notes → GitHub → Connect. Sign-in uses the built-in client id and relay unless you set overrides under Advanced.
