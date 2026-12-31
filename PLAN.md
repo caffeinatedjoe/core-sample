@@ -186,7 +186,7 @@ Cropped large-iPhone frame, measured touch targets, in-place sheet→confirm cro
 
 ## v74 — A2HS crop, shadow, and spacing
 
-Separates drop-shadow from the crop mask so the phone's rounded corners are not boxed. Bottom-crop note content sits above the toolbar on a distinct screen surface. Compact Safari chrome is an inset capsule; the Home Screen grid uses four shrinking columns aligned with the dock. Share-sheet rows are a quiet grouped list. Captions and the storage note share one 8px spacing scale and the phone's width.
+Separates drop-shadow from the crop mask so the phone's rounded corners are not boxed. Bottom-crop note content sits above the toolbar on a distinct screen surface. Compact Safari chrome is an inset capsule; the Home Screen grid uses four shrinking columns aligned with the dock. Share-sheet rows are a quiet grouped list. Captions and the storage note share one 8px spacing scale and the phone's width. Shell cache v75: crop mask stops use `black` so `app.css` still has no `#000`.
 
 ## v72 — Built-in GitHub client id and relay
 

@@ -3459,14 +3459,14 @@ html.viewer-scroll-lock body {
 
 .a2hs-crop-bottom .a2hs-phone {
   border-radius: 0 0 48px 48px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 44px, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 44px, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 44px, black 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 44px, black 100%);
 }
 
 .a2hs-crop-top .a2hs-phone {
   border-radius: 48px 48px 0 0;
-  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 36px, #000 100%);
-  mask-image: linear-gradient(to top, transparent 0%, #000 36px, #000 100%);
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, black 36px, black 100%);
+  mask-image: linear-gradient(to top, transparent 0%, black 36px, black 100%);
 }
 
 .a2hs-bezel {
