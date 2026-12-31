@@ -1,4 +1,5 @@
 import { redact } from './github-redact.js';
+import { resolveGithubConfig } from './github-defaults.js';
 import {
   DEVICE_PAGE,
   createDeviceSignIn,
@@ -100,9 +101,17 @@ export function mountGithub(doc, db, hooks) {
   let probeGen = 0;
   let readLogged = false;
 
+  function typedConfig() {
+    return {
+      clientId: cleanClientId(clientInput.value),
+      relay: cleanRelayUrl(relayInput.value),
+    };
+  }
+
   function rememberedConfig() {
-    clientId = cleanClientId(clientInput.value);
-    relayUrl = cleanRelayUrl(relayInput.value);
+    const resolved = resolveGithubConfig(typedConfig());
+    clientId = resolved.clientId;
+    relayUrl = resolved.relay;
     return { clientId, relay: relayUrl };
   }
 
@@ -171,10 +180,10 @@ export function mountGithub(doc, db, hooks) {
     }
     const advanced = doc.getElementById('github-advanced');
     if (advanced) {
+      // Overrides stay optional. Clear the old unsigned-in "bare" forced-open state.
       const wasBare = advanced.classList?.contains?.('is-bare');
-      advanced.classList?.toggle?.('is-bare', !signedIn);
-      if (!signedIn) advanced.open = true;
-      else if (wasBare) advanced.open = false;
+      advanced.classList?.remove?.('is-bare');
+      if (wasBare) advanced.open = false;
     }
     return pendingLive;
   }
@@ -317,14 +326,16 @@ export function mountGithub(doc, db, hooks) {
     releasePoll: (deviceCode) => releaseDevicePoll(db, deviceCode),
     postToken: async (deviceCode) => {
       const settings = await loadGithubSettings(db);
-      const id = settings.clientId || clientId;
-      const relay = settings.relay || relayUrl;
+      const resolved = resolveGithubConfig({
+        clientId: settings.clientId || clientId,
+        relay: settings.relay || relayUrl,
+      });
       return relayPost(
         fetchImpl,
-        relay,
+        resolved.relay,
         'token',
-        tokenPollRequest(id, deviceCode),
-        [id, deviceCode],
+        tokenPollRequest(resolved.clientId, deviceCode),
+        [resolved.clientId, deviceCode],
       );
     },
     sleep,
@@ -341,11 +352,13 @@ export function mountGithub(doc, db, hooks) {
   }
 
   async function saveConfig() {
-    const config = rememberedConfig();
-    await saveGithubConfig(db, config);
-    clientInput.value = config.clientId;
-    relayInput.value = config.relay;
-    setStatus('Saved the client id and relay.');
+    const typed = typedConfig();
+    await saveGithubConfig(db, typed);
+    clientInput.value = typed.clientId;
+    relayInput.value = typed.relay;
+    setStatus(typed.clientId || typed.relay
+      ? 'Saved the client id and relay overrides.'
+      : 'Using the built-in client id and relay.');
   }
 
   async function connect() {
@@ -354,12 +367,13 @@ export function mountGithub(doc, db, hooks) {
     hideChoices();
     tryAgain.hidden = true;
     try {
-      const config = rememberedConfig();
-      if (!config.clientId) throw new Error('Add the client id first.');
-      if (!config.relay) throw new Error('Add the relay URL first.');
-      await saveGithubConfig(db, config);
-      clientInput.value = config.clientId;
-      relayInput.value = config.relay;
+      const typed = typedConfig();
+      await saveGithubConfig(db, typed);
+      clientInput.value = typed.clientId;
+      relayInput.value = typed.relay;
+      const config = resolveGithubConfig(typed);
+      clientId = config.clientId;
+      relayUrl = config.relay;
       const startBody = await relayPost(
         fetchImpl,
         config.relay,

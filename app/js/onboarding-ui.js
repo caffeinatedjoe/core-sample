@@ -2,8 +2,6 @@
 
 import { commitFiles, getMeta, listFiles, setMeta } from './db.js';
 import {
-  cleanClientId,
-  cleanRelayUrl,
   cleanRepo,
   collectDownload,
   createRepository,
@@ -17,6 +15,7 @@ import {
   relayPost,
   treeUrl,
 } from './github-api.js';
+import { resolveGithubConfig } from './github-defaults.js';
 import {
   createDeviceSignIn,
   deviceCodeRequest,
@@ -24,6 +23,7 @@ import {
   readDeviceStart,
   tokenPollRequest,
   DEVICE_PAGE,
+  GITHUB_SCOPE,
 } from './github-device.js';
 import {
   claimDevicePoll,
@@ -32,7 +32,6 @@ import {
   loadGithubSettings,
   loadPendingFlow,
   releaseDevicePoll,
-  saveGithubConfig,
   saveGithubLogin,
   saveGithubTarget,
   savePendingFlow,
@@ -57,7 +56,13 @@ import {
   isStandaloneDisplay,
   requestPersistentStorage,
   shouldShowInstallStep,
+  storageWarning,
 } from './onboarding-install.js';
+import {
+  installGuideMarkup,
+  mountInstallGuide,
+  prefersInstallGuideReducedMotion,
+} from './onboarding-install-guide.js';
 import {
   entriesFromFileList,
   entriesFromZipFile,
@@ -78,24 +83,6 @@ function escapeHtml(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-function iosShareSvg() {
-  return `<svg class="onboard-illo" viewBox="0 0 160 120" aria-hidden="true">
-    <rect x="40" y="18" width="80" height="90" rx="12" fill="none" stroke="currentColor" stroke-width="3"/>
-    <path d="M80 40v36" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <path d="M66 52l14-14 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="58" y="88" width="44" height="8" rx="2" fill="currentColor" opacity="0.35"/>
-  </svg>`;
-}
-
-function androidInstallSvg() {
-  return `<svg class="onboard-illo" viewBox="0 0 160 120" aria-hidden="true">
-    <rect x="36" y="22" width="88" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="3"/>
-    <circle cx="80" cy="96" r="4" fill="currentColor"/>
-    <path d="M80 40v28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <path d="M68 56l12 12 12-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
 }
 
 export function mountOnboarding(doc, db, hooks = {}) {
@@ -121,6 +108,7 @@ export function mountOnboarding(doc, db, hooks = {}) {
   let repoQuery = '';
   let importEntries = null;
   let deferredPrompt = null;
+  let installGuide = null;
   let platform = detectInstallPlatform(view.navigator?.userAgent || '', {
     standalone: isStandaloneDisplay(view),
   });
@@ -130,6 +118,13 @@ export function mountOnboarding(doc, db, hooks = {}) {
     deferredPrompt = event;
     if (state.step === STEPS.install) paint();
   });
+
+  function tearDownInstallGuide() {
+    if (installGuide) {
+      installGuide.destroy();
+      installGuide = null;
+    }
+  }
 
   async function persist() {
     await saveOnboardingState(db, state, { setMeta });
@@ -187,8 +182,10 @@ export function mountOnboarding(doc, db, hooks = {}) {
 
   function paint() {
     const step = state.step;
+    if (step !== STEPS.install) tearDownInstallGuide();
     if (step === STEPS.done) {
       hide();
+      tearDownInstallGuide();
       return;
     }
     show();
@@ -272,18 +269,20 @@ export function mountOnboarding(doc, db, hooks = {}) {
       });
     }
     card.innerHTML = html;
+    if (step === STEPS.install) {
+      tearDownInstallGuide();
+      installGuide = mountInstallGuide(card, platform.guide, {
+        view,
+        reduced: prefersInstallGuideReducedMotion(view),
+      });
+      // Expose scrubber for visual capture / debug without affecting production.
+      if (view) view.__a2hsGuide = installGuide;
+    }
   }
 
   function paintSignIn() {
-    const client = doc.getElementById('github-client-id')?.value || '';
-    const relay = doc.getElementById('github-relay')?.value || '';
-    return `<p class="onboard-lead">Authorize Core Sample with a device code. The token stays on this phone.</p>
-      <label class="onboard-label">Client id
-        <input id="onboard-client-id" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(client)}">
-      </label>
-      <label class="onboard-label">Relay URL
-        <input id="onboard-relay" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${escapeHtml(relay)}">
-      </label>
+    return `<p class="onboard-lead">Sign in with GitHub using a device code. The token stays on this phone.</p>
+      <p class="onboard-note">GitHub asks for the <code>${escapeHtml(GITHUB_SCOPE)}</code> scope, which covers all of your repositories. Notes sync directly between this device and GitHub.</p>
       <div id="onboard-device" class="onboard-device" hidden>
         <p id="onboard-signin-state" class="onboard-note"></p>
         <button type="button" id="onboard-user-code" class="user-code"></button>
@@ -293,8 +292,7 @@ export function mountOnboarding(doc, db, hooks = {}) {
           <button type="button" data-act="cancel-github">Cancel</button>
         </div>
       </div>
-      <button type="button" class="onboard-primary" data-act="start-github" ${busy ? 'disabled' : ''}>${busy ? 'Starting…' : 'Continue with GitHub'}</button>
-      <p class="onboard-note">Uses the same sign-in as Settings. Paste the client id and relay from your OAuth app if they are not filled in yet.</p>`;
+      <button type="button" class="onboard-primary" data-act="start-github" ${busy ? 'disabled' : ''}>${busy ? 'Starting…' : 'Sign in with GitHub'}</button>`;
   }
 
   function paintRepoPicker() {
@@ -315,16 +313,17 @@ export function mountOnboarding(doc, db, hooks = {}) {
 
   function paintInstall() {
     const copy = installCopy(platform);
-    const illo = platform.kind === 'ios' ? iosShareSvg() : androidInstallSvg();
-    const persistNote = platform.needsPersistNudge
-      ? '<p class="onboard-note onboard-strong">Home Screen apps keep notes when Safari would otherwise clear site data after about 7 days without a visit.</p>'
+    const guide = platform.guide || { id: 'generic', captions: [], pointer: null, confidence: 'low' };
+    const reduced = prefersInstallGuideReducedMotion(view);
+    const warn = storageWarning(platform);
+    const lead = copy.body
+      ? `<p class="onboard-lead">${escapeHtml(copy.body)}</p>`
       : '';
     const installBtn = copy.action === 'install'
       ? `<button type="button" class="onboard-primary" data-act="install-app" ${deferredPrompt ? '' : 'disabled'}>${deferredPrompt ? 'Install app' : 'Install is not available yet'}</button>`
       : '';
-    return `${illo}
-      <p class="onboard-lead">${escapeHtml(copy.body)}</p>
-      ${persistNote}
+    return `${installGuideMarkup(guide, { reduced, storageNote: warn })}
+      ${lead}
       ${installBtn}
       ${busy ? '<p class="onboard-note">Working…</p>' : ''}`;
   }
@@ -512,15 +511,8 @@ export function mountOnboarding(doc, db, hooks = {}) {
     busy = true;
     paint();
     try {
-      const clientId = cleanClientId(card.querySelector('#onboard-client-id')?.value || '');
-      const relay = cleanRelayUrl(card.querySelector('#onboard-relay')?.value || '');
-      if (!clientId) throw new Error('Add the client id first.');
-      if (!relay) throw new Error('Add the relay URL first.');
-      await saveGithubConfig(db, { clientId, relay });
-      const clientInput = doc.getElementById('github-client-id');
-      const relayInput = doc.getElementById('github-relay');
-      if (clientInput) clientInput.value = clientId;
-      if (relayInput) relayInput.value = relay;
+      const settings = await loadGithubSettings(db);
+      const { clientId, relay } = resolveGithubConfig(settings);
       const startBody = await relayPost(fetchImpl, relay, 'code', deviceCodeRequest(clientId), [clientId]);
       const start = readDeviceStart(startBody);
       await savePendingFlow(db, pendingFlow(start, now()));
@@ -576,7 +568,7 @@ export function mountOnboarding(doc, db, hooks = {}) {
       deviceSignIn.start();
       busy = false;
       const startButton = card.querySelector('[data-act="start-github"]');
-      if (startButton) startButton.disabled = false;
+      if (startButton) startButton.hidden = true;
     } catch (error) {
       busy = false;
       await dispatch({ type: 'setError', message: error.message || 'Could not start GitHub sign-in.' });

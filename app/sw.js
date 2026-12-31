@@ -2,7 +2,7 @@
 // CACHE must match APP_BUILD in ./js/version.js.
 importScripts('./js/shell-cache.js');
 
-const CACHE = 'core-sample-shell-v71';
+const CACHE = 'core-sample-shell-v75';
 
 const SHELL = [
   './',
@@ -55,7 +55,9 @@ const SHELL = [
   './js/onboarding-import.js',
   './js/onboarding-sample.js',
   './js/onboarding-install.js',
+  './js/onboarding-install-guide.js',
   './js/github-redact.js',
+  './js/github-defaults.js',
   './js/github-device.js',
   './js/github-api.js',
   './js/github-sync.js',

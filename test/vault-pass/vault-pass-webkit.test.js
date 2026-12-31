@@ -126,6 +126,7 @@ test(vaultPassName('WebKit iPhone standalone signs in, edits, adds an image, and
     await settled(page, true);
     await page.locator('#settings-button').click();
     await page.waitForSelector('#settings-sheet:not([hidden])');
+    await page.locator('#github-advanced > summary').click();
     await page.locator('#github-client-id').fill(FAKE_CLIENT_ID);
     await page.locator('#github-relay').fill(FAKE_RELAY);
     await page.locator('#github-connect').scrollIntoViewIfNeeded();
