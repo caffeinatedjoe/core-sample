@@ -166,12 +166,16 @@ test('webkit install guide finger lands on each measured tap target', { timeout:
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await waitForBootSettled(page);
     await reachInstallStep(page);
-    // The plan exists before layout measures its taps; wait for the measured taps.
-    await page.waitForFunction(() => Boolean(window.__a2hsGuide?.plan?.taps?.length));
-
-    const misses = await page.evaluate(() => {
-      const guide = window.__a2hsGuide;
-      const taps = guide.tapCenters();
+    // A repaint of the install step remounts the guide, and a fresh guide has no
+    // measured taps until its double rAF. Read the current guide until it has them.
+    const misses = await page.evaluate(async () => {
+      let guide = window.__a2hsGuide;
+      let taps = guide?.tapCenters?.() || [];
+      for (let i = 0; i < 100 && taps.length < 3; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        guide = window.__a2hsGuide;
+        taps = guide?.tapCenters?.() || [];
+      }
       const bad = [];
       for (const tap of taps) {
         const finger = guide.fingerCenterAt(tap.at);
