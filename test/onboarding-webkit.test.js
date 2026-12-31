@@ -166,7 +166,8 @@ test('webkit install guide finger lands on each measured tap target', { timeout:
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await waitForBootSettled(page);
     await reachInstallStep(page);
-    await page.waitForFunction(() => Boolean(window.__a2hsGuide?.plan));
+    // The plan exists before layout measures its taps; wait for the measured taps.
+    await page.waitForFunction(() => Boolean(window.__a2hsGuide?.plan?.taps?.length));
 
     const misses = await page.evaluate(() => {
       const guide = window.__a2hsGuide;
